@@ -389,7 +389,7 @@ def main() -> None:
     st.markdown(
         f"""
         <div class="hero-banner">
-            <div class="hero-title">Brent Spot Intelligence — Modelo Preditivo & Suporte à Decisão</div>
+            <div class="hero-title">Brent Spot Intelligence: Modelo Preditivo e Suporte à Decisão</div>
             <div class="hero-subtitle">
                 Base oficial IpeaData (EIA366_PBRENT366) &bull; Série saneada de {meta['train_start_date']} a {meta['train_end_date']}
                 ({meta['clean_observations']:,} pregões úteis) &bull; Validação Walk-Forward em 5 regimes
@@ -544,12 +544,12 @@ def main() -> None:
             **{wf_cfg['n_splits']} folds consecutivos** de **{wf_cfg['test_size_trading_days']} pregões úteis** cada
             (**{wf_cfg['total_oos_observations']:,} observações fora da amostra** cobrindo múltiplos ciclos de 2022 a 2026).
             Todo escalonamento (`RobustScaler`), estimação econométrica e *early stopping* foram executados
-            **apenas dentro da janela de treino** de cada fold — sem vazamento futuro.
+            **apenas dentro da janela de treino** de cada fold, sem vazamento futuro.
             """.replace(",", ".")
         )
 
         # Model comparison table
-        st.subheader("Comparativo Consolidado — 3 Famílias vs. Baselines Ingênuos")
+        st.subheader("Comparativo Consolidado: 3 Famílias vs. Baselines Ingênuos")
         bench_table = comp_df[
             [
                 "model",
@@ -631,7 +631,7 @@ def main() -> None:
                 )
             )
             fig_fi.update_layout(
-                title="Top 12 Atributos Causais (Ganho Relativo — LightGBM)",
+                title="Top 12 Atributos Causais (Ganho Relativo no LightGBM)",
                 xaxis_title="Participação no Ganho (%)",
                 template="plotly_white",
                 height=390,
@@ -677,7 +677,7 @@ def main() -> None:
                 x=bt_view["target_date"],
                 y=bt_view[pred_col],
                 mode="lines",
-                name=f"Previsto D+1 — {selected_model}",
+                name=f"Previsto D+1 ({selected_model})",
                 line={"color": "#D97706", "width": 1.6, "dash": "solid"},
             )
         )
@@ -807,19 +807,19 @@ def main() -> None:
             scenario_summary = pd.DataFrame(
                 [
                     {
-                        "Cenário": "P10 — Estresse Baixista",
+                        "Cenário": "P10 (Estresse Baixista)",
                         f"Brent D+{horizon} (USD/bbl)": impact["terminal_p10_usd"],
                         f"Exposição {horizon}d (USD MM)": impact["revenue_p10_usd_mm"],
                         f"Exposição {horizon}d (BRL MM)": impact["revenue_p10_brl_mm"],
                     },
                     {
-                        "Cenário": "P50 — Cenário Base",
+                        "Cenário": "P50 (Cenário Base)",
                         f"Brent D+{horizon} (USD/bbl)": impact["terminal_p50_usd"],
                         f"Exposição {horizon}d (USD MM)": impact["revenue_p50_usd_mm"],
                         f"Exposição {horizon}d (BRL MM)": impact["revenue_p50_brl_mm"],
                     },
                     {
-                        "Cenário": "P90 — Estresse Altista",
+                        "Cenário": "P90 (Estresse Altista)",
                         f"Brent D+{horizon} (USD/bbl)": impact["terminal_p90_usd"],
                         f"Exposição {horizon}d (USD MM)": impact["revenue_p90_usd_mm"],
                         f"Exposição {horizon}d (BRL MM)": impact["revenue_p90_brl_mm"],
@@ -844,7 +844,7 @@ def main() -> None:
                 - **Registros brutos:** `{dq['raw_rows']:,}` ({dq['raw_start_date']} a {dq['raw_end_date']}, originalmente em ordem decrescente com UTF-8 BOM)
                 - **`NaN`s iniciais descartados (pré-início EIA):** `{dq['leading_nan_count']}` (antes de `{dq['first_valid_date']}`)
                 - **`NaN`s em feriados úteis:** `{dq['mid_series_weekday_nan_count']}` (removidos sem interpolação para evitar preços artificiais)
-                - **Anomalia de fins de semana (2002–2018):** `{dq['weekend_valid_rows_removed']:,}` linhas em sábados/domingos removidas — auditoria programática confirmou **{dq['weekend_lag4_duplicate_rate'] * 100:.1f}%** de duplicação defasada de 4 dias na fonte IpeaData.
+                - **Anomalia de fins de semana (2002–2018):** `{dq['weekend_valid_rows_removed']:,}` linhas em sábados/domingos removidas (a auditoria programática confirmou **{dq['weekend_lag4_duplicate_rate'] * 100:.1f}%** de duplicação defasada de 4 dias na fonte IpeaData).
                 - **Série final saneada:** `{dq['clean_rows']:,}` pregões úteis autênticos (`{dq['clean_start_date']}` a `{dq['clean_end_date']}`).
                 """.replace(",", ".")
             )
@@ -873,7 +873,7 @@ def main() -> None:
             )
             st.dataframe(stat_df, width="stretch", hide_index=True)
             st.caption(
-                "Por ser integrada de ordem 1 — I(1) — a modelagem ocorre sobre log-retornos estacionários "
+                "Por ser integrada de ordem 1, I(1), a modelagem ocorre sobre log-retornos estacionários "
                 "com reconstrução multiplicativa P_hat(t+1) = P(t)·exp(r_hat), evitando extrapolação inválida em árvores."
             )
 
@@ -886,7 +886,7 @@ def main() -> None:
                 **1. Eficiência de Mercado & Random Walk**
                 - O petróleo Brent é negociado globalmente com alta liquidez (ICE Futures).
                 - Em previsões diárias usando apenas o preço histórico, superar o *Random Walk* de forma contínua é muito difícil; ganhos pequenos em RMSE não eliminam o ruído natural do mercado.
-                - **Uso adequado:** gestão de faixas de risco (P10–P90), orçamento e testes de estresse — nunca como sinal isolado para *trading* especulativo.
+                - **Uso adequado:** gestão de faixas de risco (P10–P90), orçamento e testes de estresse, nunca como sinal isolado para *trading* especulativo.
                 """
             )
         with r2:

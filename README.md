@@ -1,7 +1,7 @@
-# Brent Spot Intelligence — Modelo Preditivo & Aplicação Executiva
+# Brent Spot Intelligence: Modelo Preditivo e Aplicação Executiva
 
-**Programa:** POSTECH — Data Analytics (Fase 4 — Prova Substitutiva)  
-**Fonte de dados:** IpeaData — *Petróleo bruto - Brent (FOB)* (`EIA366_PBRENT366`, [`serid=1650971490`](http://www.ipeadata.gov.br/ExibeSerie.aspx?module=m&serid=1650971490&oper=view))  
+**Programa:** POSTECH | Data Analytics (Fase 4, Prova Substitutiva)  
+**Fonte de dados:** IpeaData, *Petróleo bruto - Brent (FOB)* (`EIA366_PBRENT366`, [`serid=1650971490`](http://www.ipeadata.gov.br/ExibeSerie.aspx?module=m&serid=1650971490&oper=view))  
 
 Solução ponta a ponta de previsão diária do preço do petróleo Brent (USD/barril), estruturada com separação estrita entre pipeline de treinamento (`src/train.py`), artefatos versionados (`models/v1/`), motor de inferência (`src/inference.py`), notebook reprodutível (`notebooks/01_brent_forecasting_pipeline.ipynb`) e aplicação executiva em Streamlit (`app.py`) orientada à tomada de decisão de *hedging*, precificação e orçamento em uma empresa de petróleo.
 
@@ -51,7 +51,7 @@ flowchart LR
 
 ### Achados Críticos na Base IpeaData (`serie_EIA366_PBRENT366.csv`)
 - **Encoding & Ordenação:** O arquivo original possui **UTF-8 com BOM (`\ufeffData`)** e vem ordenado em ordem **decrescente** (`22/12/2026` → `04/01/1986`).
-- **Ausências iniciais (`NaN`):** `499` registros anteriores a `1987-05-20` (início efetivo da série Europe Brent FOB na EIA) foram descartados — sem *backfill* artificial.
+- **Ausências iniciais (`NaN`):** `499` registros anteriores a `1987-05-20` (início efetivo da série Europe Brent FOB na EIA) foram descartados, sem *backfill* artificial.
 - **Anomalia de fins de semana (2002–2018):** A auditoria programática identificou `1.698` cotações em sábados e domingos com **44,2% de replicação exata defasada de 4 dias** em relação a pregões úteis anteriores. Remover essas linhas evita corromper lags curtos e autocorrelação espúria.
 - **Feriados de mercado:** `139` dias úteis sem cotação (ex.: Natal, Ano Novo, Sexta-Feira Santa) foram removidos sem interpolação futura nem *forward-fill* artificial; a variável explícita `calendar_gap_days` informa o intervalo real de dias corridos entre pregões.
 
@@ -68,7 +68,7 @@ Testes formais **ADF** e **KPSS** confirmam que o preço Brent em nível é não
 
 ---
 
-## 3. Resultados Out-of-Sample (Walk-Forward — 1.260 Pregões, 2022–2026)
+## 3. Resultados Out-of-Sample (Walk-Forward, 1.260 Pregões, 2022–2026)
 
 | Modelo | Família | RMSE (USD) | MAE (USD) | MAPE (%) | Acerto Direcional (%) | Theil's U (vs. Naive) | DP RMSE (Folds) |
 | :--- | :--- | :---: | :---: | :---: | :---: | :---: | :---: |
@@ -129,4 +129,4 @@ streamlit run app.py
 1. Publique este repositório no GitHub (incluindo `app.py`, `src/`, `models/v1/`, `.streamlit/config.toml` e `requirements.txt`).
 2. Acesse [share.streamlit.io](https://share.streamlit.io/) e clique em **New app**.
 3. Selecione o repositório, branch `main` e defina **Main file path** como `app.py`.
-4. Clique em **Deploy** — como os artefatos versionados já estão em `models/v1/` e a pilha não depende de frameworks pesados de GPU, o build inicializa em poucos segundos e consome a inferência diretamente via `src/inference.py`.
+4. Clique em **Deploy**. Como os artefatos versionados já estão em `models/v1/` e a pilha não depende de frameworks pesados de GPU, o build inicializa em poucos segundos e consome a inferência diretamente via `src/inference.py`.
