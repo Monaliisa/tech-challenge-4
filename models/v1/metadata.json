@@ -1,6 +1,6 @@
 {
   "version": "v1",
-  "trained_at_utc": "2026-12-30T14:46:36Z",
+  "trained_at_utc": "2026-12-30T15:00:16Z",
   "python_version": "3.13.3",
   "source_file": "serie_EIA366_PBRENT366.csv",
   "source_sha256": "e69821f3a3ac5ceb04b2cfe93f232ec8951af680ef82bc494385ea57e1fc9166",
