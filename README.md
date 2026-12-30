@@ -28,7 +28,7 @@
 | Ridge-ARX | Econométrico | 2,7778 | 1,8212 | 2,0198 | 48,76 | 1,0119 |
 | ARIMA(2,1,1) | Econométrico | 2,7905 | 1,8300 | 2,0280 | 47,55 | 1,0165 |
 
-*\*Referência neutra para o Naive. Como a série é univariada (sem OPEP+, estoques EIA, dólar ou geopolítica) e próxima de Random Walk, o principal valor está nas faixas P10 a P90 e no simulador de risco.*
+*\*Referência neutra para o Naive. Como a série traz apenas o histórico de preços (sem variáveis externas como OPEP+, estoques EIA, índice do dólar global DXY ou geopolítica) e se comporta de forma próxima a um Random Walk, o principal valor está nas faixas P10 a P90 e no simulador de risco.*
 
 ---
 
