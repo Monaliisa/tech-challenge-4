@@ -1,0 +1,185 @@
+{
+  "version": "v1",
+  "trained_at_utc": "2026-12-30T14:46:36Z",
+  "python_version": "3.13.3",
+  "source_file": "serie_EIA366_PBRENT366.csv",
+  "source_sha256": "e69821f3a3ac5ceb04b2cfe93f232ec8951af680ef82bc494385ea57e1fc9166",
+  "train_start_date": "1987-05-20",
+  "train_end_date": "2026-12-22",
+  "clean_observations": 10133,
+  "supervised_observations": 10069,
+  "champion_model": "LightGBM [Boosting Tabular]",
+  "champion_slug": "lightgbm_boosting_tabular",
+  "champion_family": "Boosting Tabular",
+  "champion_description": "Gradient Boosting regularizado em árvores rasas sobre features temporais causais com early stopping estritamente cronológico.",
+  "champion_hyperparameters": {
+    "selected_n_estimators": 15,
+    "learning_rate": 0.015,
+    "max_depth": 3,
+    "num_leaves": 7,
+    "min_child_samples": 100,
+    "reg_alpha": 1.5,
+    "reg_lambda": 15.0
+  },
+  "selection_criterion": "Menor RMSE agregado fora da amostra (walk-forward 5 folds, 1.260 pregões OOS) entre as famílias treinadas, auditado contra Random Walk (Theil's U).",
+  "feature_columns": [
+    "ret_1d",
+    "ret_lag_1",
+    "ret_lag_2",
+    "ret_lag_3",
+    "ret_lag_5",
+    "ret_lag_10",
+    "mom_5d",
+    "mom_10d",
+    "mom_21d",
+    "mom_63d",
+    "vol_5d",
+    "vol_10d",
+    "vol_21d",
+    "vol_63d",
+    "ewma_vol_21d",
+    "vol_ratio_5_21",
+    "vol_ratio_21_63",
+    "log_price_to_sma_10d",
+    "log_price_to_sma_21d",
+    "log_price_to_sma_63d",
+    "log_price_to_ema_21d",
+    "zscore_log_price_21d",
+    "rsi_14_centered",
+    "dist_high_63d",
+    "dist_low_63d",
+    "calendar_gap_clipped",
+    "dow_sin",
+    "dow_cos",
+    "month_sin",
+    "month_cos"
+  ],
+  "feature_window_rows": 260,
+  "uncertainty_calibration": {
+    "method": "empirical_oos_volatility_scaled_quantiles",
+    "max_horizon": 15,
+    "oos_h1_p10_p90_coverage_pct": 80.0,
+    "quantiles_by_horizon": {
+      "1": {
+        "q10": -1.3164,
+        "q25": -0.6363,
+        "q50": 0.0251,
+        "q75": 0.6338,
+        "q90": 1.2421,
+        "n_samples": 1260
+      },
+      "2": {
+        "q10": -1.912,
+        "q25": -0.9371,
+        "q50": 0.0876,
+        "q75": 0.964,
+        "q90": 1.7545,
+        "n_samples": 1259
+      },
+      "3": {
+        "q10": -2.4016,
+        "q25": -1.2724,
+        "q50": 0.1075,
+        "q75": 1.2029,
+        "q90": 2.2336,
+        "n_samples": 1258
+      },
+      "4": {
+        "q10": -2.725,
+        "q25": -1.4042,
+        "q50": 0.0463,
+        "q75": 1.3618,
+        "q90": 2.6902,
+        "n_samples": 1257
+      },
+      "5": {
+        "q10": -3.1353,
+        "q25": -1.4627,
+        "q50": 0.0274,
+        "q75": 1.4975,
+        "q90": 2.9581,
+        "n_samples": 1256
+      },
+      "6": {
+        "q10": -3.3022,
+        "q25": -1.5949,
+        "q50": -0.0166,
+        "q75": 1.6364,
+        "q90": 3.2855,
+        "n_samples": 1255
+      },
+      "7": {
+        "q10": -3.4799,
+        "q25": -1.7554,
+        "q50": 0.0076,
+        "q75": 1.6906,
+        "q90": 3.5451,
+        "n_samples": 1254
+      },
+      "8": {
+        "q10": -3.8472,
+        "q25": -1.8261,
+        "q50": -0.0878,
+        "q75": 1.7699,
+        "q90": 3.8619,
+        "n_samples": 1253
+      },
+      "9": {
+        "q10": -4.0691,
+        "q25": -1.8977,
+        "q50": -0.0859,
+        "q75": 1.8176,
+        "q90": 4.1168,
+        "n_samples": 1252
+      },
+      "10": {
+        "q10": -4.2647,
+        "q25": -1.9808,
+        "q50": -0.0454,
+        "q75": 1.9073,
+        "q90": 4.2019,
+        "n_samples": 1251
+      },
+      "11": {
+        "q10": -4.3182,
+        "q25": -2.0465,
+        "q50": -0.0221,
+        "q75": 2.0522,
+        "q90": 4.3425,
+        "n_samples": 1250
+      },
+      "12": {
+        "q10": -4.4541,
+        "q25": -2.1591,
+        "q50": -0.1112,
+        "q75": 2.024,
+        "q90": 4.3145,
+        "n_samples": 1249
+      },
+      "13": {
+        "q10": -4.4551,
+        "q25": -2.3662,
+        "q50": -0.1528,
+        "q75": 2.2063,
+        "q90": 4.6952,
+        "n_samples": 1248
+      },
+      "14": {
+        "q10": -4.7054,
+        "q25": -2.396,
+        "q50": -0.1168,
+        "q75": 2.1303,
+        "q90": 4.802,
+        "n_samples": 1247
+      },
+      "15": {
+        "q10": -4.9324,
+        "q25": -2.4227,
+        "q50": -0.1523,
+        "q75": 2.2848,
+        "q90": 5.2129,
+        "n_samples": 1246
+      }
+    }
+  }
+}
