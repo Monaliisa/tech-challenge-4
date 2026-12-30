@@ -1,15 +1,13 @@
-"""Executive Decision-Support Dashboard for Brent Crude Oil Price Forecasting.
+"""Aplicacao Streamlit de previsao do petroleo Brent e suporte a decisao.
 
-POSTECH Data Analytics - Phase 4
-Consumes versioned artifacts from `models/v1/` via `src.inference` (strict train/serve separation).
+POSTECH Data Analytics (Fase 4)
+Consome artefatos versionados em `models/v1/` via `src.inference`.
 """
 
 from __future__ import annotations
 
 import json
-from typing import Any
 
-import numpy as np
 import pandas as pd
 import plotly.graph_objects as go
 import streamlit as st
@@ -24,7 +22,7 @@ from src.inference import (
 )
 
 # ---------------------------------------------------------------------------
-# Page configuration & institutional styling
+# Configuracao da pagina e estilo visual
 # ---------------------------------------------------------------------------
 st.set_page_config(
     page_title="Brent Spot Intelligence | Previsão & Gestão de Risco",
@@ -70,7 +68,7 @@ CUSTOM_CSS = """
     .kpi-label {
         font-size: 0.78rem;
         text-transform: uppercase;
-        letter-spacing: 0.05em;
+        letter-spacing: 0.04em;
         color: #64748B;
         font-weight: 600;
         margin-bottom: 0.35rem;
@@ -95,10 +93,20 @@ CUSTOM_CSS = """
         border-radius: 8px;
         padding: 1rem 1.2rem;
         margin: 0.75rem 0 1rem 0;
+        line-height: 1.55;
     }
     .callout-warn {
         border-left-color: #D97706;
         background: #FFFBEB;
+    }
+    .guide-strip {
+        background: #F1F5F9;
+        border: 1px solid #E2E8F0;
+        border-radius: 8px;
+        padding: 0.75rem 1rem;
+        margin-bottom: 0.85rem;
+        font-size: 0.88rem;
+        color: #334155;
     }
     .stTabs [data-baseweb="tab-list"] {
         gap: 0.5rem;
@@ -120,16 +128,21 @@ st.markdown(CUSTOM_CSS, unsafe_allow_html=True)
 
 
 # ---------------------------------------------------------------------------
-# Cached artifact loader
+# Utilitarios de formatacao e carregamento em cache
 # ---------------------------------------------------------------------------
-@st.cache_resource(show_spinner="Carregando artefatos versionados do modelo...")
+@st.cache_resource(show_spinner="Carregando modelo e dados salvos...")
 def get_cached_bundle(version: str) -> ModelBundle:
-    """Load versioned model artifacts once per session."""
+    """Carrega os artefatos do modelo uma unica vez por sessao."""
     return load_model_bundle(version=version, models_dir=MODELS_DIR)
 
 
+def _fmt_br_date(iso_date: str) -> str:
+    """Converte data YYYY-MM-DD para DD/MM/YYYY."""
+    return pd.Timestamp(iso_date).strftime("%d/%m/%Y")
+
+
 def _render_kpi_card(label: str, value: str, delta: str, accent: str = "#0F2C4C") -> None:
-    """Render a clean styled KPI card."""
+    """Renderiza um cartao de indicador estilizado."""
     st.markdown(
         f"""
         <div class="kpi-card" style="border-top: 3px solid {accent};">
@@ -146,27 +159,25 @@ def _build_forecast_chart(
     history_df: pd.DataFrame,
     forecast_df: pd.DataFrame,
     show_events: bool = False,
-    title: str = "Série Histórica do Petróleo Brent & Projeção Multi-Horizonte",
+    title: str = "Histórico do Petróleo Brent e Previsão para os Próximos Dias Úteis",
 ) -> go.Figure:
-    """Build interactive Plotly chart with history, P50 forecast, uncertainty bands, and Naive line."""
+    """Constroi grafico Plotly com historico, previsao P50, faixas de risco e Naive."""
     fig = go.Figure()
 
-    # Historical price curve
     fig.add_trace(
         go.Scatter(
             x=history_df["date"],
             y=history_df["price"],
             mode="lines",
-            name="Histórico Brent Spot (USD/bbl)",
+            name="Preço histórico (USD/barril)",
             line={"color": "#1E3A5F", "width": 2.0},
-            hovertemplate="<b>%{x|%d/%m/%Y}</b><br>Spot: USD %{y:.2f}/bbl<extra></extra>",
+            hovertemplate="<b>%{x|%d/%m/%Y}</b><br>Fechamento: USD %{y:.2f}/barril<extra></extra>",
         )
     )
 
     last_hist_date = history_df["date"].iloc[-1]
     last_hist_price = float(history_df["price"].iloc[-1])
 
-    # Anchor forecast bands to the latest observed quote for visual continuity
     fc_dates = pd.concat([pd.Series([last_hist_date]), forecast_df["date"]], ignore_index=True)
     p10_vals = [last_hist_price] + forecast_df["p10_usd"].tolist()
     p25_vals = [last_hist_price] + forecast_df["p25_usd"].tolist()
@@ -175,7 +186,6 @@ def _build_forecast_chart(
     p90_vals = [last_hist_price] + forecast_df["p90_usd"].tolist()
     naive_vals = [last_hist_price] + forecast_df["naive_usd"].tolist()
 
-    # Outer band P10-P90 (80% empirical OOS interval)
     fig.add_trace(
         go.Scatter(
             x=pd.concat([fc_dates, fc_dates[::-1]]),
@@ -184,11 +194,10 @@ def _build_forecast_chart(
             fillcolor="rgba(217, 119, 6, 0.16)",
             line={"color": "rgba(217, 119, 6, 0)"},
             hoverinfo="skip",
-            name="Banda P10–P90 (Estresse / Otimista)",
+            name="Faixa P10 a P90 (80% de cobertura)",
         )
     )
 
-    # Inner band P25-P75 (50% interquartile band)
     fig.add_trace(
         go.Scatter(
             x=pd.concat([fc_dates, fc_dates[::-1]]),
@@ -197,32 +206,30 @@ def _build_forecast_chart(
             fillcolor="rgba(217, 119, 6, 0.30)",
             line={"color": "rgba(217, 119, 6, 0)"},
             hoverinfo="skip",
-            name="Banda P25–P75 (Intervalo Central)",
+            name="Faixa central P25 a P75 (50% de cobertura)",
         )
     )
 
-    # Naive Random Walk reference
     fig.add_trace(
         go.Scatter(
             x=fc_dates,
             y=naive_vals,
             mode="lines",
-            name="Referência Naive (Random Walk)",
+            name="Referência Naive (preço parado em hoje)",
             line={"color": "#64748B", "width": 1.6, "dash": "dot"},
-            hovertemplate="<b>%{x|%d/%m/%Y}</b><br>Naive: USD %{y:.2f}/bbl<extra></extra>",
+            hovertemplate="<b>%{x|%d/%m/%Y}</b><br>Naive: USD %{y:.2f}/barril<extra></extra>",
         )
     )
 
-    # P50 point forecast
     fig.add_trace(
         go.Scatter(
             x=fc_dates,
             y=p50_vals,
             mode="lines+markers",
-            name="Previsão Base (P50)",
+            name="Previsão base (P50)",
             line={"color": "#D97706", "width": 2.8},
             marker={"size": 6, "color": "#B45309"},
-            hovertemplate="<b>%{x|%d/%m/%Y}</b><br>Previsão P50: USD %{y:.2f}/bbl<extra></extra>",
+            hovertemplate="<b>%{x|%d/%m/%Y}</b><br>Previsão base (P50): USD %{y:.2f}/barril<extra></extra>",
         )
     )
 
@@ -250,7 +257,7 @@ def _build_forecast_chart(
 
     fig.update_layout(
         title={"text": title, "font": {"size": 16, "color": "#0F2C4C"}},
-        xaxis_title="Data (pregões úteis)",
+        xaxis_title="Data (dias úteis)",
         yaxis_title="Preço Brent FOB (USD / barril)",
         template="plotly_white",
         hovermode="x unified",
@@ -267,10 +274,9 @@ def _build_simulator_chart(
     hedge_floor: float,
     hedge_cap: float,
 ) -> go.Figure:
-    """Compare baseline vs. stress-tested trajectories alongside hedge trigger levels."""
+    """Compara trajetoria base vs. cenario simulado junto aos limites de hedge."""
     fig = go.Figure()
 
-    # Stress outer band
     fig.add_trace(
         go.Scatter(
             x=pd.concat([stress_fc["date"], stress_fc["date"][::-1]]),
@@ -279,29 +285,27 @@ def _build_simulator_chart(
             fillcolor="rgba(185, 28, 28, 0.14)",
             line={"color": "rgba(185, 28, 28, 0)"},
             hoverinfo="skip",
-            name="Banda P10–P90 (Cenário Simulado)",
+            name="Faixa P10 a P90 (cenário simulado)",
         )
     )
 
-    # Baseline P50
     fig.add_trace(
         go.Scatter(
             x=base_fc["date"],
             y=base_fc["p50_usd"],
             mode="lines+markers",
-            name="Trajetória Base (P50 sem choque)",
+            name="Previsão base sem choque (P50)",
             line={"color": "#0F2C4C", "width": 2.2, "dash": "dash"},
             marker={"size": 5},
         )
     )
 
-    # Simulated P50
     fig.add_trace(
         go.Scatter(
             x=stress_fc["date"],
             y=stress_fc["p50_usd"],
             mode="lines+markers",
-            name="Trajetória Simulada (P50 com estresse)",
+            name="Previsão simulada com choque (P50)",
             line={"color": "#B91C1C", "width": 2.8},
             marker={"size": 6},
         )
@@ -312,7 +316,7 @@ def _build_simulator_chart(
         line_dash="dot",
         line_color="#0F766E",
         line_width=2,
-        annotation_text=f"Piso de Hedge: USD {hedge_floor:.2f}",
+        annotation_text=f"Piso de proteção: USD {hedge_floor:.2f}",
         annotation_position="bottom right",
     )
     fig.add_hline(
@@ -320,13 +324,13 @@ def _build_simulator_chart(
         line_dash="dot",
         line_color="#D97706",
         line_width=2,
-        annotation_text=f"Teto / Orçamento: USD {hedge_cap:.2f}",
+        annotation_text=f"Teto de orçamento: USD {hedge_cap:.2f}",
         annotation_position="top right",
     )
 
     fig.update_layout(
-        title={"text": "Simulação de Choques vs. Faixa de Proteção (Hedge)", "font": {"size": 16, "color": "#0F2C4C"}},
-        xaxis_title="Data (pregões úteis)",
+        title={"text": "Cenário Simulado vs. Faixa de Proteção (Hedge)", "font": {"size": 16, "color": "#0F2C4C"}},
+        xaxis_title="Data (dias úteis)",
         yaxis_title="Preço Brent Projetado (USD / barril)",
         template="plotly_white",
         hovermode="x unified",
@@ -338,18 +342,18 @@ def _build_simulator_chart(
 
 
 # ---------------------------------------------------------------------------
-# Main application
+# Aplicacao principal
 # ---------------------------------------------------------------------------
 def main() -> None:
-    """Render the executive Streamlit application."""
+    """Renderiza a aplicacao Streamlit."""
     try:
         bundle = get_cached_bundle(DEFAULT_MODEL_VERSION)
     except Exception as exc:
         st.error(
-            f"Falha ao carregar artefatos do modelo (`models/{DEFAULT_MODEL_VERSION}`). "
+            f"Não foi possível carregar os arquivos do modelo em `models/{DEFAULT_MODEL_VERSION}`. "
             f"Detalhes: {exc}"
         )
-        st.info("Execute `python -m src.train` no ambiente virtual para gerar os artefatos versionados.")
+        st.info("Rode `python -m src.train` no terminal para gerar os arquivos do modelo.")
         st.stop()
 
     regime = get_market_regime_snapshot(bundle)
@@ -357,49 +361,57 @@ def main() -> None:
     metrics = bundle.metrics
     max_horizon = int(meta["uncertainty_calibration"]["max_horizon"])
 
-    # Sidebar controls
+    # Barra lateral com controles simples e explicados
     with st.sidebar:
-        st.markdown("### Painel de Controle")
+        st.markdown("### Controles da Previsão")
         horizon = st.slider(
-            "Horizonte de previsão (dias úteis)",
+            "Quantos dias úteis prever à frente?",
             min_value=1,
             max_value=max_horizon,
             value=10,
             step=1,
-            help="Projeção recursiva de 1 a 15 pregões úteis com bandas calibradas fora da amostra.",
+            help=(
+                "Define o horizonte D+H contado apenas em dias úteis (segunda a sexta). "
+                "Ex.: 10 dias úteis equivalem a cerca de duas semanas de pregão."
+            ),
         )
         window_choice = st.selectbox(
-            "Janela histórica no gráfico",
-            options=["3 Meses", "6 Meses", "1 Ano", "3 Anos", "Série Completa (1987–2026)"],
+            "Período histórico exibido no gráfico",
+            options=["3 Meses", "6 Meses", "1 Ano", "3 Anos", "Série Completa (1987 a 2026)"],
             index=2,
+            help="Altera apenas o zoom do histórico no gráfico. Não muda a previsão.",
         )
-        show_macro_events = st.checkbox("Exibir marcos históricos no gráfico", value=True)
+        show_macro_events = st.checkbox(
+            "Marcar grandes crises no gráfico",
+            value=True,
+            help="Exibe linhas verticais em eventos marcantes (2008, OPEP 2014, COVID-19, 2022 e 2026).",
+        )
 
         st.divider()
-        st.markdown("### Artefato em Produção")
+        st.markdown("### Resumo do Modelo no Ar")
         st.caption(
-            f"**Versão:** `{bundle.version}`  \n"
-            f"**Modelo campeão:** {meta['champion_model']}  \n"
+            f"**Modelo escolhido:** {meta['champion_model']}  \n"
             f"**Família:** {meta['champion_family']}  \n"
-            f"**Corte dos dados:** {meta['train_end_date']}  \n"
-            f"**Treinado em (UTC):** {meta['trained_at_utc']}"
+            f"**Última cotação na base:** {_fmt_br_date(meta['train_end_date'])}  \n"
+            f"**Base histórica:** {meta['clean_observations']:,} dias úteis".replace(",", ".")
         )
 
-    # Header banner
+    # Cabecalho
     st.markdown(
         f"""
         <div class="hero-banner">
-            <div class="hero-title">Brent Spot Intelligence: Modelo Preditivo e Suporte à Decisão</div>
+            <div class="hero-title">Brent Spot Intelligence: Previsão do Petróleo e Gestão de Risco</div>
             <div class="hero-subtitle">
-                Base oficial IpeaData (EIA366_PBRENT366) &bull; Série saneada de {meta['train_start_date']} a {meta['train_end_date']}
-                ({meta['clean_observations']:,} pregões úteis) &bull; Validação Walk-Forward em 5 regimes
+                Dados oficiais do IpeaData (EIA366_PBRENT366) &bull; Histórico limpo de {_fmt_br_date(meta['train_start_date'])}
+                a {_fmt_br_date(meta['train_end_date'])} ({meta['clean_observations']:,} pregões úteis) &bull;
+                Previsão com faixas de incerteza calibradas
             </div>
         </div>
         """.replace(",", "."),
         unsafe_allow_html=True,
     )
 
-    # Run base multi-horizon forecast
+    # Gera previsao base para o horizonte escolhido
     base_forecast = forecast_multi_horizon(bundle, horizon=horizon)
     d1_row = base_forecast.iloc[0]
     dh_row = base_forecast.iloc[-1]
@@ -408,45 +420,46 @@ def main() -> None:
     champ_row = comp_df.loc[comp_df["model"] == meta["champion_model"]].iloc[0]
     naive_row = comp_df.loc[comp_df["model"] == "Naive (Random Walk)"].iloc[0]
 
-    # Top KPI strip
+    # Cartoes de resumo no topo
     k1, k2, k3, k4, k5 = st.columns(5)
     with k1:
         sign_d = "+" if regime["daily_change_pct"] >= 0 else ""
         _render_kpi_card(
-            "Brent Spot (Último pregão)",
+            "Preço atual (Último fechamento)",
             f"USD {regime['spot_price_usd']:.2f}",
-            f"{sign_d}{regime['daily_change_pct']:.2f}% no dia &bull; {regime['last_date']}",
+            f"{sign_d}{regime['daily_change_pct']:.2f}% no dia &bull; {_fmt_br_date(regime['last_date'])}",
             accent="#0F2C4C",
         )
     with k2:
         sign_1 = "+" if d1_row["delta_vs_spot_pct"] >= 0 else ""
         _render_kpi_card(
-            "Previsão D+1 (P50)",
+            "Próximo dia útil (D+1)",
             f"USD {d1_row['p50_usd']:.2f}",
-            f"{sign_1}{d1_row['delta_vs_spot_pct']:.2f}% vs. spot &bull; P10–P90: {d1_row['p10_usd']:.2f}–{d1_row['p90_usd']:.2f}",
+            f"{sign_1}{d1_row['delta_vs_spot_pct']:.2f}% vs. hoje &bull; Faixa P10 a P90: {d1_row['p10_usd']:.2f} a {d1_row['p90_usd']:.2f}",
             accent="#D97706",
         )
     with k3:
         sign_h = "+" if dh_row["delta_vs_spot_pct"] >= 0 else ""
+        label_h = "Em 1 dia útil (D+1)" if horizon == 1 else f"Em {horizon} dias úteis (D+{horizon})"
         _render_kpi_card(
-            f"Previsão D+{horizon} (P50)",
+            label_h,
             f"USD {dh_row['p50_usd']:.2f}",
-            f"{sign_h}{dh_row['delta_vs_spot_pct']:.2f}% &bull; Faixa P10–P90: {dh_row['p10_usd']:.2f}–{dh_row['p90_usd']:.2f}",
+            f"{sign_h}{dh_row['delta_vs_spot_pct']:.2f}% vs. hoje &bull; Faixa P10 a P90: {dh_row['p10_usd']:.2f} a {dh_row['p90_usd']:.2f}",
             accent="#B45309",
         )
     with k4:
         vol_accent = "#B91C1C" if "Estresse" in regime["volatility_regime"] or "Alta" in regime["volatility_regime"] else "#0F766E"
         _render_kpi_card(
-            "Volatilidade 21d (Anual.)",
-            f"{regime['vol_annualized_pct']:.1f}%",
-            f"Regime atual: <b>{regime['volatility_regime']}</b>",
+            "Oscilação atual (Volatilidade 21d)",
+            f"{regime['vol_annualized_pct']:.1f}% a.a.",
+            f"Momento do mercado: <b>{regime['volatility_regime']}</b>",
             accent=vol_accent,
         )
     with k5:
         u_val = float(champ_row["theils_u"])
         u_accent = "#0F766E" if u_val <= 1.0 else "#D97706"
         _render_kpi_card(
-            "RMSE OOS vs. Naive",
+            "Erro médio fora da amostra (RMSE)",
             f"USD {champ_row['rmse_usd']:.3f}",
             f"Naive: USD {naive_row['rmse_usd']:.3f} &bull; Theil's U: <b>{u_val:.4f}</b>",
             accent=u_accent,
@@ -454,26 +467,38 @@ def main() -> None:
 
     st.markdown("<div style='height: 0.7rem;'></div>", unsafe_allow_html=True)
 
-    # Tabs
+    # 4 abas principais
     tab_forecast, tab_benchmark, tab_simulator, tab_governance = st.tabs(
         [
-            "📈 Projeção Executiva & Cenários",
-            "🧪 Validação Walk-Forward & Benchmark",
-            "🎛️ Simulador de Sensibilidade & Hedge",
-            "🛡️ Governança, Limitações & MLOps",
+            "📈 Previsão & Cenários",
+            "🧪 Comparação de Modelos",
+            "🎛️ Simulador de Risco & Hedge",
+            "🛡️ Dados, Limitações & Manutenção",
         ]
     )
 
     # -----------------------------------------------------------------------
-    # TAB 1: Executive Forecast & Uncertainty Scenarios
+    # ABA 1: Previsao e Cenarios
     # -----------------------------------------------------------------------
     with tab_forecast:
+        st.markdown(
+            """
+            <div class="guide-strip">
+                <b>Como ler este gráfico:</b> a linha laranja (<b>P50</b>) mostra a previsão central do modelo.
+                A área sombreada (<b>P10 a P90</b>) indica a faixa onde cerca de 80% das cotações tendem a cair,
+                ficando mais larga quando o mercado está agitado e mais estreita em dias calmos.
+                A linha pontilhada (<b>Naive</b>) mostra a referência mais simples: assumir que o preço continua parado no valor de hoje.
+            </div>
+            """,
+            unsafe_allow_html=True,
+        )
+
         window_days_map = {
             "3 Meses": 63,
             "6 Meses": 126,
             "1 Ano": 252,
             "3 Anos": 756,
-            "Série Completa (1987–2026)": len(bundle.historical_series),
+            "Série Completa (1987 a 2026)": len(bundle.historical_series),
         }
         hist_slice = bundle.historical_series.tail(window_days_map[window_choice])
 
@@ -484,72 +509,75 @@ def main() -> None:
         )
         st.plotly_chart(fig_fc, width="stretch")
 
-        # Automated executive briefing
         spread_h = float(dh_row["band_width_usd"])
-        drift_dir = "levemente altista" if dh_row["delta_vs_spot_pct"] > 0.3 else (
-            "levemente baixista" if dh_row["delta_vs_spot_pct"] < -0.3 else "neutra / lateral"
+        drift_dir = "levemente de alta" if dh_row["delta_vs_spot_pct"] > 0.3 else (
+            "levemente de queda" if dh_row["delta_vs_spot_pct"] < -0.3 else "estável (lateral)"
         )
-        callout_cls = "callout-box callout-warn" if "Estresse" in regime["volatility_regime"] or "Alta" in regime["volatility_regime"] else "callout-box"
+        callout_cls = (
+            "callout-box callout-warn"
+            if "Estresse" in regime["volatility_regime"] or "Alta" in regime["volatility_regime"]
+            else "callout-box"
+        )
         st.markdown(
             f"""
             <div class="{callout_cls}">
-                <b>Leitura Executiva ({horizon} dias úteis):</b>
-                A trajetória central (P50) indica postura <b>{drift_dir}</b> até
-                <b>USD {dh_row['p50_usd']:.2f}/bbl</b> ({dh_row['delta_vs_spot_pct']:+.2f}% frente ao spot de USD {regime['spot_price_usd']:.2f}).
-                Sob o regime atual de <b>{regime['volatility_regime']}</b> ({regime['vol_annualized_pct']:.1f}% a.a.),
-                a amplitude de risco P10–P90 atinge <b>USD {spread_h:.2f}/bbl</b> em D+{horizon}
-                (USD {dh_row['p10_usd']:.2f} em estresse baixista até USD {dh_row['p90_usd']:.2f} em choque altista).
-                Em regimes de alta dispersão, recomenda-se calibrar limites de <i>hedge</i> pelo intervalo P10–P90
-                em vez de apoiar decisões apenas na estimativa pontual.
+                <b>Resumo para tomada de decisão ({horizon} dias úteis à frente):</b><br>
+                A projeção central (P50) aponta trajetória <b>{drift_dir}</b>, saindo de
+                <b>USD {regime['spot_price_usd']:.2f}</b> hoje para <b>USD {dh_row['p50_usd']:.2f}/barril</b>
+                ({dh_row['delta_vs_spot_pct']:+.2f}%) em {_fmt_br_date(dh_row['date'].strftime('%Y-%m-%d'))}.
+                Como o mercado está em regime de <b>{regime['volatility_regime']}</b> ({regime['vol_annualized_pct']:.1f}% ao ano),
+                a faixa de incerteza P10 a P90 chega a <b>USD {spread_h:.2f}/barril</b> de largura
+                (indo de <b>USD {dh_row['p10_usd']:.2f}</b> em queda forte até <b>USD {dh_row['p90_usd']:.2f}</b> em alta forte).
+                Em momentos de grande oscilação, vale usar toda a faixa P10 a P90 para planejar caixa e limites de proteção (<i>hedge</i>),
+                em vez de olhar apenas para o valor central.
             </div>
             """,
             unsafe_allow_html=True,
         )
 
-        st.subheader("Tabela de Projeções por Pregão Útil")
+        st.subheader("Tabela Dia a Dia das Previsões")
         display_fc = base_forecast.copy()
         display_fc["date"] = display_fc["date"].dt.strftime("%d/%m/%Y")
+        display_fc["horizon_step"] = display_fc["horizon_step"].apply(lambda x: f"D+{x}")
         display_fc = display_fc.rename(
             columns={
-                "horizon_step": "D+h",
-                "date": "Data Útil",
-                "p10_usd": "P10 Estresse (USD)",
-                "p25_usd": "P25 (USD)",
-                "p50_usd": "P50 Base (USD)",
-                "p75_usd": "P75 (USD)",
-                "p90_usd": "P90 Otimista (USD)",
-                "naive_usd": "Naive RW (USD)",
-                "delta_vs_spot_pct": "Δ P50 vs. Spot (%)",
-                "band_width_usd": "Amplitude P90–P10 (USD)",
+                "horizon_step": "Horizonte",
+                "date": "Data útil",
+                "p10_usd": "Cenário de queda P10 (USD)",
+                "p25_usd": "Faixa inferior P25 (USD)",
+                "p50_usd": "Previsão base P50 (USD)",
+                "p75_usd": "Faixa superior P75 (USD)",
+                "p90_usd": "Cenário de alta P90 (USD)",
+                "naive_usd": "Preço parado Naive (USD)",
+                "delta_vs_spot_pct": "Variação vs. hoje (%)",
+                "band_width_usd": "Largura P90 menos P10 (USD)",
             }
         )
         st.dataframe(display_fc, width="stretch", hide_index=True)
 
         csv_bytes = display_fc.to_csv(index=False).encode("utf-8-sig")
         st.download_button(
-            label="⬇️ Exportar projeção (CSV)",
+            label="⬇️ Baixar tabela de previsões (CSV)",
             data=csv_bytes,
-            file_name=f"brent_forecast_{bundle.version}_{horizon}d.csv",
+            file_name=f"brent_previsao_{horizon}d.csv",
             mime="text/csv",
         )
 
     # -----------------------------------------------------------------------
-    # TAB 2: Walk-Forward Validation & Multi-Family Benchmarks
+    # ABA 2: Validacao Walk-Forward e Comparacao de Modelos
     # -----------------------------------------------------------------------
     with tab_benchmark:
         wf_cfg = metrics["walk_forward_config"]
         st.markdown(
             f"""
-            **Protocolo de Validação Temporal:** `{wf_cfg['mode'].upper()} WALK-FORWARD` com
-            **{wf_cfg['n_splits']} folds consecutivos** de **{wf_cfg['test_size_trading_days']} pregões úteis** cada
-            (**{wf_cfg['total_oos_observations']:,} observações fora da amostra** cobrindo múltiplos ciclos de 2022 a 2026).
-            Todo escalonamento (`RobustScaler`), estimação econométrica e *early stopping* foram executados
-            **apenas dentro da janela de treino** de cada fold, sem vazamento futuro.
+            Para testar os modelos de forma realista (sem misturar datas futuras no treino), usamos
+            **validação temporal *walk-forward*** em **{wf_cfg['n_splits']} janelas anuais consecutivas**
+            ({wf_cfg['test_size_trading_days']} dias úteis cada, somando **{wf_cfg['total_oos_observations']:,} pregões fora da amostra entre 2022 e 2026**).
+            Em cada janela, os modelos treinaram apenas com o passado e foram avaliados no ano seguinte.
             """.replace(",", ".")
         )
 
-        # Model comparison table
-        st.subheader("Comparativo Consolidado: 3 Famílias vs. Baselines Ingênuos")
+        st.subheader("Comparação Geral: 3 Famílias de Modelos vs. Referências Simples")
         bench_table = comp_df[
             [
                 "model",
@@ -570,25 +598,33 @@ def main() -> None:
                 "mape_pct": "MAPE (%)",
                 "directional_accuracy_pct": "Acerto Direcional (%)",
                 "theils_u": "Theil's U (vs. Naive)",
-                "rmse_std_across_folds": "DP RMSE (Folds)",
+                "rmse_std_across_folds": "Variação do RMSE entre anos",
             }
         )
         st.dataframe(
-            bench_table.style.highlight_min(subset=["RMSE (USD)", "MAE (USD)", "MAPE (%)", "Theil's U (vs. Naive)"], color="#DCFCE7")
-            .highlight_max(subset=["Acerto Direcional (%)"], color="#DBEAFE"),
+            bench_table.style.highlight_min(
+                subset=["RMSE (USD)", "MAE (USD)", "MAPE (%)", "Theil's U (vs. Naive)"], color="#DCFCE7"
+            ).highlight_max(subset=["Acerto Direcional (%)"], color="#DBEAFE"),
             width="stretch",
             hide_index=True,
         )
-        st.caption(
-            "Nota metodológica: Theil's U = RMSE_modelo / RMSE_Naive (< 1,00 indica superação do Random Walk em erro quadrático). "
-            "Para o Naive (Random Walk), que não faz apostas direcionais (taxa de sinal ativo = 0%), reporta-se 50,0% como referência neutra."
-        )
+
+        with st.expander("O que significa cada métrica da tabela? (clique para abrir)"):
+            st.markdown(
+                """
+                - **RMSE (USD):** erro médio em dólares por barril que pesa mais quando há erros grandes. Quanto menor, melhor.
+                - **MAE (USD):** diferença média simples (em dólares) entre o preço previsto e o preço real.
+                - **MAPE (%):** erro médio em percentual do preço do barril.
+                - **Acerto Direcional (%):** percentual de dias em que o modelo acertou se o preço iria subir ou cair. Como o *Naive* prevê variação zero, usa-se `50,0%` como referência neutra.
+                - **Theil's U (vs. Naive):** divide o RMSE do modelo pelo RMSE do *Naive*. Abaixo de `1,00` significa que o modelo superou a regra de repetir o preço de ontem.
+                """
+            )
 
         col_left, col_right = st.columns(2)
         with col_left:
             per_fold_df = pd.DataFrame(metrics["per_fold_metrics"])
             per_fold_df["fold_label"] = per_fold_df.apply(
-                lambda r: f"Fold {r['fold_id']}<br>({r['test_start'][:4]}–{r['test_end'][:4]})", axis=1
+                lambda r: f"Janela {r['fold_id']}<br>({r['test_start'][:4]} a {r['test_end'][:4]})", axis=1
             )
             fig_folds = go.Figure()
             for model_name, grp in per_fold_df.groupby("model", sort=False):
@@ -607,8 +643,8 @@ def main() -> None:
                     )
                 )
             fig_folds.update_layout(
-                title="Estabilidade do RMSE por Regime Temporal (Walk-Forward)",
-                yaxis_title="RMSE Out-of-Sample (USD/bbl)",
+                title="Erro (RMSE) em Cada Ano Testado (2022 a 2026)",
+                yaxis_title="RMSE fora da amostra (USD/barril)",
                 template="plotly_white",
                 height=390,
                 legend={"orientation": "h", "y": -0.32, "x": 0.5, "xanchor": "center"},
@@ -619,45 +655,45 @@ def main() -> None:
         with col_right:
             fi_dict: dict[str, float] = metrics.get("feature_importance_gain", {})
             top_fi = pd.DataFrame(
-                list(fi_dict.items())[:12], columns=["Feature", "Importância Relativa"]
+                list(fi_dict.items())[:12], columns=["Variável", "Importância Relativa"]
             ).iloc[::-1]
             fig_fi = go.Figure(
                 go.Bar(
                     x=top_fi["Importância Relativa"] * 100.0,
-                    y=top_fi["Feature"],
+                    y=top_fi["Variável"],
                     orientation="h",
                     marker_color="#153A63",
-                    hovertemplate="<b>%{y}</b><br>Ganho relativo: %{x:.2f}%<extra></extra>",
+                    hovertemplate="<b>%{y}</b><br>Peso relativo: %{x:.2f}%<extra></extra>",
                 )
             )
             fig_fi.update_layout(
-                title="Top 12 Atributos Causais (Ganho Relativo no LightGBM)",
-                xaxis_title="Participação no Ganho (%)",
+                title="Top 12 Variáveis Mais Usadas pelo Modelo Campeão (LightGBM)",
+                xaxis_title="Participação nas decisões das árvores (%)",
                 template="plotly_white",
                 height=390,
                 margin={"l": 15, "r": 15, "t": 45, "b": 40},
             )
             st.plotly_chart(fig_fi, width="stretch")
 
-        # OOS Backtest interactive inspection
-        st.subheader("Auditoria Out-of-Sample: Realizado vs. Previsto (Walk-Forward)")
+        st.subheader("Inspeção Visual: Preço Real vs. Previsão no Backtest")
         bt = bundle.backtest_predictions
-        fold_options = ["Todos os Folds (2022–2026)"] + [
-            f"Fold {f['fold_id']} ({f['test_start']} a {f['test_end']})" for f in metrics["fold_boundaries"]
+        fold_options = ["Todos os 5 anos (2022 a 2026)"] + [
+            f"Janela {f['fold_id']} ({_fmt_br_date(f['test_start'])} a {_fmt_br_date(f['test_end'])})"
+            for f in metrics["fold_boundaries"]
         ]
         sel_col1, sel_col2 = st.columns([1, 1])
         with sel_col1:
-            selected_fold = st.selectbox("Filtrar janela OOS:", options=fold_options)
+            selected_fold = st.selectbox("Escolher período de teste:", options=fold_options)
         with sel_col2:
             model_name_to_slug = {row["model"]: row["slug"] for row in metrics["model_comparison"]}
             selected_model = st.selectbox(
-                "Modelo para inspeção:",
+                "Escolher modelo para visualizar:",
                 options=list(model_name_to_slug.keys()),
                 index=list(model_name_to_slug.keys()).index(meta["champion_model"]),
             )
 
         bt_view = bt.copy()
-        if selected_fold != "Todos os Folds (2022–2026)":
+        if selected_fold != "Todos os 5 anos (2022 a 2026)":
             fold_num = int(selected_fold.split()[1])
             bt_view = bt_view.loc[bt_view["fold_id"] == fold_num]
 
@@ -668,7 +704,7 @@ def main() -> None:
                 x=bt_view["target_date"],
                 y=bt_view["target_price"],
                 mode="lines",
-                name="Realizado (USD/bbl)",
+                name="Preço real (USD/barril)",
                 line={"color": "#0F2C4C", "width": 2.0},
             )
         )
@@ -682,9 +718,9 @@ def main() -> None:
             )
         )
         fig_oos.update_layout(
-            title=f"Backtest OOS (1 passo à frente): {selected_model}",
-            xaxis_title="Data alvo",
-            yaxis_title="Preço Brent (USD/bbl)",
+            title=f"Comparação Dia a Dia (1 pregão à frente): {selected_model}",
+            xaxis_title="Data",
+            yaxis_title="Preço Brent (USD/barril)",
             template="plotly_white",
             hovermode="x unified",
             height=380,
@@ -694,65 +730,77 @@ def main() -> None:
         st.plotly_chart(fig_oos, width="stretch")
 
     # -----------------------------------------------------------------------
-    # TAB 3: Sensitivity & Executive Financial Simulator
+    # ABA 3: Simulador de Sensibilidade e Hedge
     # -----------------------------------------------------------------------
     with tab_simulator:
         st.markdown(
-            "Simule choques exógenos imediatos (ex.: decisão extraordinária da OPEP+, escalada geopolítica ou "
-            "desaceleração global) e traduza a trajetória projetada em exposição financeira e gatilhos de *hedge*."
+            """
+            <div class="guide-strip">
+                <b>Para que serve este simulador:</b> teste cenários hipotéticos de choque no preço do barril
+                (como uma decisão da OPEP+ ou crise geopolítica) e veja o impacto estimado na receita em dólares e reais,
+                além da chance de o preço romper seus limites de proteção financeira (<b>piso</b> e <b>teto de hedge</b>).
+            </div>
+            """,
+            unsafe_allow_html=True,
         )
 
         s_col1, s_col2, s_col3 = st.columns(3)
         with s_col1:
             shock_pct = st.slider(
-                "Choque imediato no preço spot (%)",
+                "Choque imediato no preço de hoje (%)",
                 min_value=-25.0,
                 max_value=35.0,
                 value=0.0,
                 step=1.0,
+                help="Simula uma alta ou queda súbita no preço atual antes de projetar os próximos dias.",
             )
             vol_mult = st.slider(
-                "Multiplicador de regime de volatilidade",
+                "Nível de nervosismo do mercado (multiplicador de volatilidade)",
                 min_value=0.7,
                 max_value=2.0,
                 value=1.0,
                 step=0.1,
+                help="1,0x mantém a volatilidade atual. Acima de 1,0x simula um mercado ainda mais agitado.",
             )
         with s_col2:
             volume_kbbl = st.number_input(
-                "Volume exposto (mil barris / dia útil)",
+                "Volume exposto (mil barris por dia útil)",
                 min_value=10.0,
                 max_value=3000.0,
                 value=250.0,
                 step=25.0,
+                help="Quantidade de petróleo produzida ou comprada por dia útil exposta ao preço Brent.",
             )
             fx_brl = st.number_input(
-                "Taxa de câmbio de referência (USD/BRL)",
+                "Cotação do dólar usada na conversão (R$/USD)",
                 min_value=3.0,
                 max_value=9.0,
                 value=5.60,
                 step=0.10,
+                help="Taxa de câmbio usada para converter os valores estimados de dólares para reais.",
             )
         with s_col3:
             default_floor = round(regime["spot_price_usd"] * 0.88, 1)
             default_cap = round(regime["spot_price_usd"] * 1.12, 1)
             hedge_floor = st.number_input(
-                "Piso de Hedge / Proteção de Receita (USD/bbl)",
+                "Piso de proteção / Hedge mínimo (USD/barril)",
                 min_value=20.0,
                 max_value=200.0,
                 value=float(default_floor),
                 step=1.0,
+                help="Preço mínimo desejado para proteger a receita contra quedas fortes.",
             )
             hedge_cap = st.number_input(
-                "Teto de Hedge / Orçamento de Compra (USD/bbl)",
+                "Teto de orçamento / Hedge máximo (USD/barril)",
                 min_value=25.0,
                 max_value=250.0,
                 value=float(default_cap),
                 step=1.0,
+                help="Preço máximo previsto em orçamento ou limite superior de compra.",
             )
 
         if hedge_floor >= hedge_cap:
-            st.warning("O Piso de Hedge deve ser menor que o Teto. Ajuste os limites para simular corretamente.")
+            st.warning("O Piso de proteção precisa ser menor que o Teto de orçamento. Ajuste os valores acima.")
         else:
             stress_fc = forecast_multi_horizon(
                 bundle,
@@ -771,30 +819,30 @@ def main() -> None:
             m1, m2, m3, m4 = st.columns(4)
             with m1:
                 _render_kpi_card(
-                    f"Exposição Base P50 ({horizon}d)",
+                    f"Valor estimado base ({horizon} dias)",
                     f"USD {impact['revenue_p50_usd_mm']:.1f} MM",
-                    f"R$ {impact['revenue_p50_brl_mm']:.1f} MM &bull; {impact['total_volume_kbbl']:,.0f} kbbl".replace(",", "."),
+                    f"R$ {impact['revenue_p50_brl_mm']:.1f} MM &bull; {impact['total_volume_kbbl']:,.0f} mil barris".replace(",", "."),
                     accent="#0F2C4C",
                 )
             with m2:
                 _render_kpi_card(
-                    "Downside-at-Risk (P50 − P10)",
+                    "Risco de queda (Base menos P10)",
                     f"USD {impact['downside_at_risk_usd_mm']:.1f} MM",
-                    f"R$ {impact['downside_at_risk_brl_mm']:.1f} MM em estresse baixista",
+                    f"R$ {impact['downside_at_risk_brl_mm']:.1f} MM se ocorrer cenário de queda forte",
                     accent="#B91C1C",
                 )
             with m3:
                 _render_kpi_card(
-                    f"Prob. < Piso em D+{horizon}",
+                    f"Chance de cair abaixo do piso (D+{horizon})",
                     f"{impact['prob_terminal_below_floor_pct']:.1f}%",
-                    f"P10 rompe piso em {impact['days_p10_below_floor']} de {horizon} pregões",
+                    f"Faixa P10 fica abaixo do piso em {impact['days_p10_below_floor']} de {horizon} dias",
                     accent="#0F766E",
                 )
             with m4:
                 _render_kpi_card(
-                    f"Prob. > Teto em D+{horizon}",
+                    f"Chance de passar do teto (D+{horizon})",
                     f"{impact['prob_terminal_above_cap_pct']:.1f}%",
-                    f"P90 rompe teto em {impact['days_p90_above_cap']} de {horizon} pregões",
+                    f"Faixa P90 passa do teto em {impact['days_p90_above_cap']} de {horizon} dias",
                     accent="#D97706",
                 )
 
@@ -807,29 +855,29 @@ def main() -> None:
             scenario_summary = pd.DataFrame(
                 [
                     {
-                        "Cenário": "P10 (Estresse Baixista)",
-                        f"Brent D+{horizon} (USD/bbl)": impact["terminal_p10_usd"],
-                        f"Exposição {horizon}d (USD MM)": impact["revenue_p10_usd_mm"],
-                        f"Exposição {horizon}d (BRL MM)": impact["revenue_p10_brl_mm"],
+                        "Cenário": "P10 (Estresse de queda)",
+                        f"Preço em D+{horizon} (USD/barril)": impact["terminal_p10_usd"],
+                        f"Total em {horizon} dias (USD milhões)": impact["revenue_p10_usd_mm"],
+                        f"Total em {horizon} dias (R$ milhões)": impact["revenue_p10_brl_mm"],
                     },
                     {
-                        "Cenário": "P50 (Cenário Base)",
-                        f"Brent D+{horizon} (USD/bbl)": impact["terminal_p50_usd"],
-                        f"Exposição {horizon}d (USD MM)": impact["revenue_p50_usd_mm"],
-                        f"Exposição {horizon}d (BRL MM)": impact["revenue_p50_brl_mm"],
+                        "Cenário": "P50 (Cenário base)",
+                        f"Preço em D+{horizon} (USD/barril)": impact["terminal_p50_usd"],
+                        f"Total em {horizon} dias (USD milhões)": impact["revenue_p50_usd_mm"],
+                        f"Total em {horizon} dias (R$ milhões)": impact["revenue_p50_brl_mm"],
                     },
                     {
-                        "Cenário": "P90 (Estresse Altista)",
-                        f"Brent D+{horizon} (USD/bbl)": impact["terminal_p90_usd"],
-                        f"Exposição {horizon}d (USD MM)": impact["revenue_p90_usd_mm"],
-                        f"Exposição {horizon}d (BRL MM)": impact["revenue_p90_brl_mm"],
+                        "Cenário": "P90 (Estresse de alta)",
+                        f"Preço em D+{horizon} (USD/barril)": impact["terminal_p90_usd"],
+                        f"Total em {horizon} dias (USD milhões)": impact["revenue_p90_usd_mm"],
+                        f"Total em {horizon} dias (R$ milhões)": impact["revenue_p90_brl_mm"],
                     },
                 ]
             )
             st.dataframe(scenario_summary, width="stretch", hide_index=True)
 
     # -----------------------------------------------------------------------
-    # TAB 4: Governance, Data Audit, Limitations & MLOps
+    # ABA 4: Dados, Limitacoes e Manutencao
     # -----------------------------------------------------------------------
     with tab_governance:
         dq = metrics["data_quality_report"]
@@ -837,78 +885,71 @@ def main() -> None:
 
         g1, g2 = st.columns(2)
         with g1:
-            st.subheader("Auditoria da Base IpeaData")
+            st.subheader("O que encontramos na base do IpeaData")
             st.markdown(
                 f"""
-                - **Arquivo fonte:** `{dq['source_file']}` (SHA-256: `{dq['sha256'][:16]}...`)
-                - **Registros brutos:** `{dq['raw_rows']:,}` ({dq['raw_start_date']} a {dq['raw_end_date']}, originalmente em ordem decrescente com UTF-8 BOM)
-                - **`NaN`s iniciais descartados (pré-início EIA):** `{dq['leading_nan_count']}` (antes de `{dq['first_valid_date']}`)
-                - **`NaN`s em feriados úteis:** `{dq['mid_series_weekday_nan_count']}` (removidos sem interpolação para evitar preços artificiais)
-                - **Anomalia de fins de semana (2002–2018):** `{dq['weekend_valid_rows_removed']:,}` linhas em sábados/domingos removidas (a auditoria programática confirmou **{dq['weekend_lag4_duplicate_rate'] * 100:.1f}%** de duplicação defasada de 4 dias na fonte IpeaData).
-                - **Série final saneada:** `{dq['clean_rows']:,}` pregões úteis autênticos (`{dq['clean_start_date']}` a `{dq['clean_end_date']}`).
+                - **Arquivo original:** `{dq['source_file']}` (`{dq['raw_rows']:,}` linhas de {_fmt_br_date(dq['raw_start_date'])} a {_fmt_br_date(dq['raw_end_date'])}, originalmente em ordem invertida).
+                - **Início sem cotação:** `{dq['leading_nan_count']}` linhas vazias anteriores a {_fmt_br_date(dq['first_valid_date'])} foram descartadas.
+                - **Feriados sem pregão:** `{dq['mid_series_weekday_nan_count']}` dias úteis vazios removidos sem preencher com valores artificiais.
+                - **Anomalia de fins de semana (2002 a 2018):** `{dq['weekend_valid_rows_removed']:,}` cotações em sábados e domingos removidas, pois **{dq['weekend_lag4_duplicate_rate'] * 100:.1f}%** repetiam exatamente o preço de 4 dias antes.
+                - **Base final usada no treino:** `{dq['clean_rows']:,}` pregões úteis reais ({_fmt_br_date(dq['clean_start_date'])} a {_fmt_br_date(dq['clean_end_date'])}).
                 """.replace(",", ".")
             )
 
         with g2:
-            st.subheader("Testes Formais de Estacionariedade (ADF & KPSS)")
+            st.subheader("Por que prever variação diária? (Testes ADF e KPSS)")
             stat_df = pd.DataFrame(
                 [
                     {
-                        "Série": stat["price_level"]["series"],
-                        "ADF Stat": stat["price_level"]["adf_statistic"],
+                        "Série testada": stat["price_level"]["series"],
                         "ADF p-valor": stat["price_level"]["adf_pvalue"],
-                        "KPSS Stat": stat["price_level"]["kpss_statistic"],
                         "KPSS p-valor": stat["price_level"]["kpss_pvalue"],
-                        "Diagnóstico": stat["price_level"]["verdict"],
+                        "Resultado": "Não estacionária (muda de patamar)",
                     },
                     {
-                        "Série": stat["log_return"]["series"],
-                        "ADF Stat": stat["log_return"]["adf_statistic"],
+                        "Série testada": stat["log_return"]["series"],
                         "ADF p-valor": stat["log_return"]["adf_pvalue"],
-                        "KPSS Stat": stat["log_return"]["kpss_statistic"],
                         "KPSS p-valor": stat["log_return"]["kpss_pvalue"],
-                        "Diagnóstico": stat["log_return"]["verdict"],
+                        "Resultado": "Estacionária (comportamento estável)",
                     },
                 ]
             )
             st.dataframe(stat_df, width="stretch", hide_index=True)
             st.caption(
-                "Por ser integrada de ordem 1, I(1), a modelagem ocorre sobre log-retornos estacionários "
-                "com reconstrução multiplicativa P_hat(t+1) = P(t)·exp(r_hat), evitando extrapolação inválida em árvores."
+                "Como o preço em dólar muda muito de patamar ao longo das décadas, o modelo prevê a variação diária "
+                "(log-retorno) e depois reconstrói o preço em dólares, evitando previsões negativas ou distorcidas."
             )
 
         st.divider()
-        st.subheader("Limitações Metodológicas, Riscos & Política de MLOps")
+        st.subheader("Limitações e Como Manter o Modelo Atualizado")
         r1, r2, r3 = st.columns(3)
         with r1:
             st.markdown(
                 """
-                **1. Eficiência de Mercado & Random Walk**
-                - O petróleo Brent é negociado globalmente com alta liquidez (ICE Futures).
-                - Em previsões diárias usando apenas o preço histórico, superar o *Random Walk* de forma contínua é muito difícil; ganhos pequenos em RMSE não eliminam o ruído natural do mercado.
-                - **Uso adequado:** gestão de faixas de risco (P10–P90), orçamento e testes de estresse, nunca como sinal isolado para *trading* especulativo.
+                **1. Mercado muito eficiente (*Random Walk*)**
+                - O petróleo Brent tem alta liquidez global: o fechamento de hoje já incorpora quase toda a informação pública disponível.
+                - Por isso, o maior valor do aplicativo é mostrar **faixas de risco calibradas (P10 a P90)** para orçamento e *hedge*, e não prometer um preço exato para amanhã.
                 """
             )
         with r2:
             st.markdown(
                 """
-                **2. Choques Exógenos & Mudança de Regime**
-                - A base IpeaData traz apenas o histórico do preço: não inclui variáveis externas em tempo real (cortes da OPEP+, estoques semanais EIA, curva futura *contango/backwardation*, índice DXY e risco geopolítico).
-                - Mudanças bruscas de cenário (*concept drift*) podem enfraquecer relações aprendidas em períodos calmos.
-                - As bandas ajustadas pela volatilidade EWMA reduzem o risco de subestimar oscilações, mas não antecipam saltos repentinos (*jumps*).
+                **2. Variáveis externas fora da base**
+                - O arquivo do IpeaData traz apenas o histórico do preço do Brent.
+                - Eventos externos como cortes da OPEP+, estoques semanais dos EUA, índice do dólar (DXY) e tensões geopolíticas não entram no cálculo e podem gerar saltos bruscos.
                 """
             )
         with r3:
             st.markdown(
                 """
-                **3. Monitoramento & Gatilhos de Retreinamento**
-                - **Cadência padrão:** retreinamento mensal (`python -m src.train --version vN`) incorporando novos pregões do IpeaData.
-                - **Gatilho de drift de erro:** se o RMSE móvel de 21 pregões superar `1,15 × RMSE_Naive` ou se a cobertura empírica da banda P10–P90 cair abaixo de `68%` (meta: `80%`), acionar recalibração imediata.
-                - **Rastreabilidade:** cada versão persiste `champion_model.joblib`, `metrics.json`, `metadata.json` (com SHA-256 dos dados) e `feature_window.parquet`.
+                **3. Rotina de manutenção (MLOps)**
+                - **Retreinamento mensal:** rodar `python -m src.train` com a base atualizada do IpeaData.
+                - **Alertas de queda de qualidade:** recalibrar o modelo se o erro RMSE dos últimos 21 pregões passar de `1,15×` o *Naive*, ou se menos de `68%` das cotações reais caírem dentro da faixa `P10 a P90` (meta: `80%`).
+                - **Rastreabilidade:** os arquivos salvos em `models/` registram data de corte, parâmetros e hash SHA-256 da base original.
                 """
             )
 
-        with st.expander("Inspecionar metadados completos do artefato (metadata.json)"):
+        with st.expander("Ver detalhes técnicos completos do modelo salvo (metadata.json)"):
             st.code(json.dumps(meta, indent=2, ensure_ascii=False), language="json")
 
 
