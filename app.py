@@ -544,7 +544,7 @@ def main() -> None:
             **{wf_cfg['n_splits']} folds consecutivos** de **{wf_cfg['test_size_trading_days']} pregões úteis** cada
             (**{wf_cfg['total_oos_observations']:,} observações fora da amostra** cobrindo múltiplos ciclos de 2022 a 2026).
             Todo escalonamento (`RobustScaler`), estimação econométrica e *early stopping* foram executados
-            **estritamente dentro da janela de treino** de cada fold — zero vazamento futuro.
+            **apenas dentro da janela de treino** de cada fold — sem vazamento futuro.
             """.replace(",", ".")
         )
 
@@ -883,19 +883,19 @@ def main() -> None:
         with r1:
             st.markdown(
                 """
-                **1. Hipótese de Eficiência & Random Walk**
-                - O petróleo Brent é negociado globalmente com altíssima liquidez (ICE Futures).
-                - Em horizontes diários univariados, superar o *Random Walk* de forma sustentada é estruturalmente difícil; ganhos pequenos em RMSE ou acurácia direcional não eliminam o ruído intrínseco.
-                - **Uso adequado:** gestão de faixas de risco (P10–P90), orçamento e testes de estresse — nunca como sinal autônomo de *trading* especulativo.
+                **1. Eficiência de Mercado & Random Walk**
+                - O petróleo Brent é negociado globalmente com alta liquidez (ICE Futures).
+                - Em previsões diárias usando apenas o preço histórico, superar o *Random Walk* de forma contínua é muito difícil; ganhos pequenos em RMSE não eliminam o ruído natural do mercado.
+                - **Uso adequado:** gestão de faixas de risco (P10–P90), orçamento e testes de estresse — nunca como sinal isolado para *trading* especulativo.
                 """
             )
         with r2:
             st.markdown(
                 """
-                **2. Choques Exógenos & Não Estacionariedade**
-                - A base IpeaData é estritamente univariada: não incorpora variáveis exógenas em tempo real (cortes da OPEP+, estoques semanais EIA, curva futura *contango/backwardation*, índice DXY e risco geopolítico).
-                - Mudanças estruturais de regime (*concept drift*) podem invalidar relações aprendidas em períodos calmos.
-                - As bandas adaptativas via volatilidade EWMA mitigam subestimação de risco, mas não antecipam saltos descontínuos (*jumps*).
+                **2. Choques Exógenos & Mudança de Regime**
+                - A base IpeaData traz apenas o histórico do preço: não inclui variáveis externas em tempo real (cortes da OPEP+, estoques semanais EIA, curva futura *contango/backwardation*, índice DXY e risco geopolítico).
+                - Mudanças bruscas de cenário (*concept drift*) podem enfraquecer relações aprendidas em períodos calmos.
+                - As bandas ajustadas pela volatilidade EWMA reduzem o risco de subestimar oscilações, mas não antecipam saltos repentinos (*jumps*).
                 """
             )
         with r3:

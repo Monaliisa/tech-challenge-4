@@ -256,7 +256,7 @@ class LightGBMForecaster(BaseBrentForecaster):
         self.family = "Boosting Tabular"
         self.description = (
             "Gradient Boosting regularizado em árvores rasas sobre features temporais causais "
-            "com early stopping estritamente cronológico."
+            "com early stopping em ordem cronológica."
         )
         self.model_: lgb.LGBMRegressor | None = None
         self.best_iteration_: int = n_estimators
@@ -371,7 +371,7 @@ class NeuralMLPForecaster(BaseBrentForecaster):
         self.family = "Neural / Sequencial Regularizado"
         self.description = (
             "Rede neural densa sobre janela temporal de lags/volatilidade com penalização L2 "
-            "forte, RobustScaler por fold e early stopping estritamente cronológico."
+            "forte, RobustScaler por fold e early stopping em ordem cronológica."
         )
         self.scaler_: RobustScaler | None = None
         self.mlp_: MLPRegressor | None = None

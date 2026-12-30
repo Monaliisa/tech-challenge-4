@@ -31,7 +31,7 @@ flowchart LR
 ├── src/
 │   ├── config.py                            # Constantes, caminhos e configurações de validação
 │   ├── data_loader.py                       # Leitura UTF-8 BOM, auditoria e saneamento causal
-│   ├── features.py                          # Engenharia de atributos estritamente causal (train/serve parity)
+│   ├── features.py                          # Engenharia de atributos causal (apenas dados passados)
 │   ├── validation.py                        # Walk-forward temporal, ADF/KPSS e métricas (RMSE, MAE, MAPE, Dir. Acc, Theil's U)
 │   ├── modeling.py                          # Baselines + Econométrico (ARIMA/Ridge-ARX) + Boosting (LightGBM) + Neural (MLP)
 │   ├── train.py                             # CLI reprodutível de treino e exportação versionada
@@ -57,14 +57,14 @@ flowchart LR
 
 ### Estacionariedade e Formulação do Alvo
 Testes formais **ADF** e **KPSS** confirmam que o preço Brent em nível é não estacionário $I(1)$, enquanto o log-retorno diário $r_t = \ln(P_t / P_{t-1})$ é estacionário $I(0)$. Modelar em log-retornos com reconstrução multiplicativa $\hat{P}_{t+1} = P_t \exp(\hat{r}_{t+1})$:
-1. Garante positividade estrita da projeção;
+1. Mantém todas as previsões de preço sempre positivas;
 2. Permite que modelos de árvore (`LightGBM`) generalizem mesmo fora da faixa histórica de preços;
-3. Viabiliza comparação direta e honesta contra o *Random Walk* ($\hat{r}_{t+1} = 0$).
+3. Permite comparar o modelo diretamente contra o *Random Walk* ($\hat{r}_{t+1} = 0$).
 
 ### Validação Temporal (*Walk-Forward*) e Calibração de Incerteza
 - **Zero vazamento temporal:** Nenhum `train_test_split` aleatório. Validação *Expanding Walk-Forward* em **5 folds consecutivos de 252 pregões úteis (1.260 observações OOS cobrindo 2022–2026)**.
 - **Pré-processamento isolado por fold:** `RobustScaler`, parâmetros `ARIMA` (com filtro de Kalman causal via `apply(..., refit=False)`), e *early stopping* cronológico interno (15% finais do treino para `LightGBM` e `MLP`) são ajustados exclusivamente na janela de treino.
-- **Bandas de incerteza P10 / P25 / P50 / P75 / P90:** Calibradas fora da amostra via quantis empíricos dos resíduos acumulados padronizados pela volatilidade EWMA de 21 dias ($\hat{\sigma}_t$), garantindo que as bandas se alarguem dinamicamente em períodos de choque.
+- **Bandas de incerteza P10 / P25 / P50 / P75 / P90:** Calibradas fora da amostra via quantis empíricos dos resíduos acumulados padronizados pela volatilidade EWMA de 21 dias ($\hat{\sigma}_t$), para que as bandas se alarguem automaticamente em períodos de choque.
 
 ---
 
@@ -92,12 +92,12 @@ Testes formais **ADF** e **KPSS** confirmam que o preço Brent em nível é não
 
 ## 4. Limitações Metodológicas, Riscos e MLOps
 
-- **Eficiência de mercado (*Random Walk*):** O petróleo Brent é uma *commodity* global de altíssima liquidez. Em horizonte de 1 pregão com informação estritamente univariada, superar o *Random Walk* de forma ampla e contínua é estruturalmente difícil. O principal valor executivo está na **gestão disciplinada de incerteza (bandas P10–P90 adaptativas)** e na **simulação de sensibilidade financeira**.
-- **Fatores exógenos não observados:** Decisões da OPEP+, estoques semanais da EIA, estrutura a termo (*contango/backwardation*), índice DXY e choques geopolíticos não constam na série univariada do IpeaData.
+- **Eficiência de mercado (*Random Walk*):** O petróleo Brent é negociado globalmente com alta liquidez. Em horizonte de 1 pregão usando apenas o histórico do próprio preço, superar o *Random Walk* de forma contínua é muito difícil. O maior valor para a tomada de decisão está nas **bandas de incerteza P10–P90 ajustadas à volatilidade** e na **simulação de sensibilidade financeira**.
+- **Fatores exógenos não observados:** Decisões da OPEP+, estoques semanais da EIA, estrutura a termo (*contango/backwardation*), índice DXY e choques geopolíticos não constam na série do IpeaData.
 - **Monitoramento e retreinamento:**
   - Retreinamento mensal versionado via `python -m src.train --version vN`.
   - Alerta de *concept drift* caso o RMSE móvel de 21 pregões ultrapasse `1,15 × RMSE_Naive` ou caso a cobertura empírica da banda P10–P90 caia abaixo de `68%` (meta: `80%`).
-  - Linhagem auditável via `models/v1/metadata.json` (hash SHA-256 dos dados, corte temporal e hiperparâmetros).
+  - Rastreabilidade completa via `models/v1/metadata.json` (hash SHA-256 dos dados, corte temporal e hiperparâmetros).
 
 ---
 
