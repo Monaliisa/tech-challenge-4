@@ -32,15 +32,36 @@
 
 ---
 
-## Estrutura
+## Estrutura do projeto
 
 ```text
-├── app.py                                   # Aplicação Streamlit
-├── notebooks/01_brent_forecasting_pipeline.ipynb
-├── src/                                     # data_loader, features, validation, modeling, train, inference
-├── models/v1/                               # Modelo salvo, janela de features, métricas e metadados
-├── tests/test_pipeline.py                   # Testes automatizados (dados, anti-leakage, inferência e app)
-└── requirements.txt
+.
+├── app.py                                   # Aplicação Streamlit (Claro / Escuro)
+├── notebooks/
+│   └── 01_brent_forecasting_pipeline.ipynb  # Pipeline completa executada
+├── src/
+│   ├── __init__.py
+│   ├── config.py                            # Caminhos e parâmetros globais
+│   ├── data_loader.py                       # Leitura UTF-8 BOM e limpeza causal
+│   ├── features.py                          # 30 variáveis temporais causais
+│   ├── validation.py                        # Walk-forward, ADF/KPSS e métricas
+│   ├── modeling.py                          # Baselines + Econométrico, Boosting e Neural
+│   ├── train.py                             # Treino, backtest e exportação de artefatos
+│   └── inference.py                         # Previsão D+1 a D+15 e simulador de risco
+├── models/
+│   └── v1/
+│       ├── champion_model.joblib            # Modelo campeão (LightGBM)
+│       ├── feature_window.parquet           # Janela recente para inferência
+│       ├── historical_series.parquet        # Série histórica limpa
+│       ├── backtest_predictions.parquet     # Previsões fora da amostra (2022 a 2026)
+│       ├── metrics.json                     # Métricas walk-forward e testes ADF/KPSS
+│       └── metadata.json                    # Metadados, hiperparâmetros e SHA-256
+├── tests/
+│   └── test_pipeline.py                     # Testes automatizados (dados, anti-leakage, inferência e app)
+├── .streamlit/
+│   └── config.toml                          # Configurações base do Streamlit
+├── requirements.txt                         # Dependências do projeto
+└── serie_EIA366_PBRENT366.csv               # Série histórica bruta do IpeaData
 ```
 
 ---
@@ -59,9 +80,12 @@ streamlit run app.py
 
 ## Tecnologias
 
-Python · pandas · NumPy · scikit-learn · statsmodels · LightGBM · Plotly · Streamlit · pytest
-
----
-
-*Projeto acadêmico; não constitui recomendação de investimento.*  
-**Autora:** Monalisa Meyrelle · POSTECH | Data Analytics
+![Python](https://img.shields.io/badge/Python-3776AB?style=for-the-badge&logo=python&logoColor=white)
+![pandas](https://img.shields.io/badge/pandas-150458?style=for-the-badge&logo=pandas&logoColor=white)
+![NumPy](https://img.shields.io/badge/NumPy-013243?style=for-the-badge&logo=numpy&logoColor=white)
+![scikit-learn](https://img.shields.io/badge/scikit--learn-F7931E?style=for-the-badge&logo=scikitlearn&logoColor=white)
+![LightGBM](https://img.shields.io/badge/LightGBM-02569B?style=for-the-badge)
+![statsmodels](https://img.shields.io/badge/statsmodels-3F51B5?style=for-the-badge)
+![Plotly](https://img.shields.io/badge/Plotly-3F4F75?style=for-the-badge&logo=plotly&logoColor=white)
+![Streamlit](https://img.shields.io/badge/Streamlit-FF4B4B?style=for-the-badge&logo=streamlit&logoColor=white)
+![pytest](https://img.shields.io/badge/pytest-0A9EDC?style=for-the-badge&logo=pytest&logoColor=white)
