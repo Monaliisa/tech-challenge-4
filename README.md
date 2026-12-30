@@ -6,7 +6,7 @@
 
 ---
 
-## O que foi feito
+## Etapas do projeto
 
 1. Auditoria e limpeza da base do IpeaData (`10.133` pregões úteis de 1987 a 2026, removendo vazios iniciais, feriados e anomalia de fins de semana).
 2. Testes de estacionariedade (**ADF** e **KPSS**) e modelagem em log-retornos diários com reconstrução em dólares.
