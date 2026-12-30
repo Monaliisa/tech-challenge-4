@@ -2,7 +2,7 @@
 
 **POSTECH | Data Analytics (Fase 4, Prova Substitutiva)**  
 **Base de dados:** IpeaData, *Petróleo bruto - Brent (FOB)* ([`EIA366_PBRENT366`](http://www.ipeadata.gov.br/ExibeSerie.aspx?module=m&serid=1650971490&oper=view))  
-**Aplicação publicada:** *(inserir link após o deploy no Streamlit)*
+**Aplicação publicada:** *[Tech Challenge 4 2026](https://tech-challenge-4-2026.streamlit.app/)*
 
 ---
 
