@@ -1,7 +1,7 @@
 # Previsão do Preço do Petróleo Brent (USD/barril)
 
 **POSTECH | Data Analytics (Fase 4, Prova Substitutiva)**  
-**Base de dados:** IpeaData, *Petróleo bruto - Brent (FOB)* ([`EIA366_PBRENT366`](http://www.ipeadata.gov.br/ExibeSerie.aspx?module=m&serid=1650971490&oper=view))  
+**Base de dados:** IpeaData, *Petróleo bruto - Brent (FOB)* ([`EIA366_PBRENT366`](https://www.ipeadata.gov.br/series/EIA366_PBRENT366)])  
 **Aplicação publicada:** *[Tech Challenge 4 2026](https://tech-challenge-4-2026.streamlit.app/)*
 
 ---
