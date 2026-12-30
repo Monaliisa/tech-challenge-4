@@ -7,6 +7,7 @@ Consome artefatos versionados em `models/v1/` via `src.inference`.
 from __future__ import annotations
 
 import json
+from typing import Any
 
 import pandas as pd
 import plotly.graph_objects as go
@@ -22,7 +23,7 @@ from src.inference import (
 )
 
 # ---------------------------------------------------------------------------
-# Configuracao da pagina e estilo minimalista
+# Configuracao da pagina
 # ---------------------------------------------------------------------------
 st.set_page_config(
     page_title="Previsão do Petróleo Brent | POSTECH Fase 4",
@@ -31,64 +32,176 @@ st.set_page_config(
     initial_sidebar_state="expanded",
 )
 
-MINIMAL_CSS = """
-<style>
-    .block-container {
-        max-width: 1180px;
-        padding-top: 2rem;
-        padding-bottom: 3rem;
+
+def _get_palette(dark_mode: bool) -> dict[str, str]:
+    """Retorna paleta limpa para modo claro ou escuro."""
+    if dark_mode:
+        return {
+            "bg": "#0B1120",
+            "surface": "#111827",
+            "sidebar_bg": "#0F172A",
+            "text": "#F1F5F9",
+            "text_muted": "#94A3B8",
+            "border": "#1E293B",
+            "line_hist": "#E2E8F0",
+            "line_base": "#F59E0B",
+            "line_base_marker": "#FBBF24",
+            "line_naive": "#64748B",
+            "line_stress": "#F87171",
+            "band_fill": "rgba(245, 158, 11, 0.18)",
+            "stress_fill": "rgba(248, 113, 113, 0.14)",
+            "bar_color": "#38BDF8",
+            "grid": "#1E293B",
+            "vline": "#334155",
+            "plotly_template": "plotly_dark",
+        }
+    return {
+        "bg": "#F7F9FC",
+        "surface": "#FFFFFF",
+        "sidebar_bg": "#FFFFFF",
+        "text": "#0F172A",
+        "text_muted": "#64748B",
+        "border": "#E2E8F0",
+        "line_hist": "#1E293B",
+        "line_base": "#D97706",
+        "line_base_marker": "#B45309",
+        "line_naive": "#94A3B8",
+        "line_stress": "#B91C1C",
+        "band_fill": "rgba(217, 119, 6, 0.14)",
+        "stress_fill": "rgba(185, 28, 28, 0.10)",
+        "bar_color": "#1E293B",
+        "grid": "#F1F5F9",
+        "vline": "#CBD5E1",
+        "plotly_template": "plotly_white",
     }
-    h1 {
-        font-size: 1.85rem !important;
-        font-weight: 700 !important;
-        color: #0F172A !important;
-        letter-spacing: -0.02em;
-        margin-bottom: 0.2rem !important;
-    }
-    h2, h3 {
-        color: #1E293B !important;
-        font-weight: 600 !important;
-        letter-spacing: -0.01em;
-    }
-    .subtitle-line {
-        color: #64748B;
-        font-size: 0.95rem;
-        margin-bottom: 1.5rem;
-    }
-    [data-testid="stMetric"] {
-        background-color: #FFFFFF;
-        border: 1px solid #E2E8F0;
-        border-radius: 10px;
-        padding: 0.9rem 1.1rem;
-    }
-    [data-testid="stMetricLabel"] {
-        color: #64748B;
-        font-size: 0.82rem;
-        font-weight: 500;
-    }
-    [data-testid="stMetricValue"] {
-        color: #0F172A;
-        font-size: 1.55rem;
-        font-weight: 700;
-    }
-    .stTabs [data-baseweb="tab-list"] {
-        gap: 1.5rem;
-        border-bottom: 1px solid #E2E8F0;
-        margin-bottom: 1.2rem;
-    }
-    .stTabs [data-baseweb="tab"] {
-        background: transparent;
-        padding: 0.6rem 0.2rem;
-        font-weight: 500;
-        color: #64748B;
-    }
-    .stTabs [aria-selected="true"] {
-        color: #0F172A !important;
-        font-weight: 600 !important;
-    }
-</style>
-"""
-st.markdown(MINIMAL_CSS, unsafe_allow_html=True)
+
+
+def _apply_theme_css(p: dict[str, str], dark_mode: bool) -> None:
+    """Aplica estilo minimalista coerente com o tema escolhido."""
+    extra_dark = (
+        f"""
+        [data-testid="stAppViewContainer"], .stApp {{
+            background-color: {p['bg']} !important;
+            color: {p['text']} !important;
+        }}
+        [data-testid="stHeader"] {{
+            background-color: {p['bg']} !important;
+        }}
+        [data-testid="stSidebar"], [data-testid="stSidebarContent"] {{
+            background-color: {p['sidebar_bg']} !important;
+            border-right: 1px solid {p['border']};
+        }}
+        [data-testid="stAppViewContainer"] p,
+        [data-testid="stAppViewContainer"] li,
+        [data-testid="stAppViewContainer"] label,
+        [data-testid="stSidebar"] p,
+        [data-testid="stSidebar"] label,
+        [data-testid="stSidebar"] span {{
+            color: {p['text']} !important;
+        }}
+        [data-testid="stCaptionContainer"] p,
+        [data-testid="stSidebar"] [data-testid="stCaptionContainer"] p {{
+            color: {p['text_muted']} !important;
+        }}
+        [data-testid="stExpander"] {{
+            background-color: {p['surface']} !important;
+            border: 1px solid {p['border']} !important;
+            border-radius: 8px;
+        }}
+        [data-testid="stExpander"] summary,
+        [data-testid="stExpander"] summary span,
+        [data-testid="stExpander"] summary p {{
+            color: {p['text']} !important;
+        }}
+        .stSelectbox > div > div,
+        .stNumberInput input,
+        .stDownloadButton button {{
+            background-color: {p['surface']} !important;
+            color: {p['text']} !important;
+            border-color: {p['border']} !important;
+        }}
+        """
+        if dark_mode
+        else f"""
+        [data-testid="stAppViewContainer"], .stApp {{
+            background-color: {p['bg']} !important;
+            color: {p['text']} !important;
+        }}
+        [data-testid="stHeader"] {{
+            background-color: {p['bg']} !important;
+        }}
+        [data-testid="stSidebar"], [data-testid="stSidebarContent"] {{
+            background-color: {p['sidebar_bg']} !important;
+            border-right: 1px solid {p['border']};
+        }}
+        """
+    )
+
+    st.markdown(
+        f"""
+        <style>
+            .block-container {{
+                max-width: 1180px;
+                padding-top: 2rem;
+                padding-bottom: 3rem;
+            }}
+            h1 {{
+                font-size: 1.85rem !important;
+                font-weight: 700 !important;
+                color: {p['text']} !important;
+                letter-spacing: -0.02em;
+                margin-bottom: 0.2rem !important;
+            }}
+            h2, h3 {{
+                color: {p['text']} !important;
+                font-weight: 600 !important;
+                letter-spacing: -0.01em;
+            }}
+            .subtitle-line {{
+                color: {p['text_muted']};
+                font-size: 0.95rem;
+                margin-bottom: 1.5rem;
+            }}
+            [data-testid="stMetric"] {{
+                background-color: {p['surface']} !important;
+                border: 1px solid {p['border']} !important;
+                border-radius: 10px;
+                padding: 0.9rem 1.1rem;
+            }}
+            [data-testid="stMetricLabel"],
+            [data-testid="stMetricLabel"] p {{
+                color: {p['text_muted']} !important;
+                font-size: 0.82rem;
+                font-weight: 500;
+            }}
+            [data-testid="stMetricValue"] {{
+                color: {p['text']} !important;
+                font-size: 1.55rem;
+                font-weight: 700;
+            }}
+            [data-testid="stMetricDelta"] {{
+                color: {p['text_muted']} !important;
+            }}
+            .stTabs [data-baseweb="tab-list"] {{
+                gap: 1.5rem;
+                border-bottom: 1px solid {p['border']};
+                margin-bottom: 1.2rem;
+            }}
+            .stTabs [data-baseweb="tab"] {{
+                background: transparent;
+                padding: 0.6rem 0.2rem;
+                font-weight: 500;
+                color: {p['text_muted']} !important;
+            }}
+            .stTabs [aria-selected="true"] {{
+                color: {p['text']} !important;
+                font-weight: 600 !important;
+            }}
+            {extra_dark}
+        </style>
+        """,
+        unsafe_allow_html=True,
+    )
 
 
 # ---------------------------------------------------------------------------
@@ -105,9 +218,25 @@ def _fmt_br_date(iso_date: str) -> str:
     return pd.Timestamp(iso_date).strftime("%d/%m/%Y")
 
 
+def _apply_chart_theme(fig: go.Figure, p: dict[str, str], height: int, **extra: Any) -> go.Figure:
+    """Aplica configuracao visual consistente para Plotly em modo claro ou escuro."""
+    fig.update_layout(
+        template=p["plotly_template"],
+        paper_bgcolor="rgba(0,0,0,0)",
+        plot_bgcolor="rgba(0,0,0,0)",
+        font={"color": p["text"]},
+        height=height,
+        yaxis={"gridcolor": p["grid"], "zerolinecolor": p["grid"]},
+        xaxis={"gridcolor": p["grid"]},
+        **extra,
+    )
+    return fig
+
+
 def _build_forecast_chart(
     history_df: pd.DataFrame,
     forecast_df: pd.DataFrame,
+    p: dict[str, str],
     show_events: bool = False,
 ) -> go.Figure:
     """Grafico limpo com historico, previsao P50, banda P10 a P90 e Naive."""
@@ -119,7 +248,7 @@ def _build_forecast_chart(
             y=history_df["price"],
             mode="lines",
             name="Histórico (USD/barril)",
-            line={"color": "#1E293B", "width": 2.0},
+            line={"color": p["line_hist"], "width": 2.0},
             hovertemplate="<b>%{x|%d/%m/%Y}</b><br>Fechamento: USD %{y:.2f}<extra></extra>",
         )
     )
@@ -138,8 +267,8 @@ def _build_forecast_chart(
             x=pd.concat([fc_dates, fc_dates[::-1]]),
             y=p90_vals + p10_vals[::-1],
             fill="toself",
-            fillcolor="rgba(217, 119, 6, 0.14)",
-            line={"color": "rgba(217, 119, 6, 0)"},
+            fillcolor=p["band_fill"],
+            line={"color": "rgba(0,0,0,0)"},
             hoverinfo="skip",
             name="Faixa de incerteza (P10 a P90)",
         )
@@ -151,7 +280,7 @@ def _build_forecast_chart(
             y=naive_vals,
             mode="lines",
             name="Referência Naive (preço de hoje)",
-            line={"color": "#94A3B8", "width": 1.5, "dash": "dot"},
+            line={"color": p["line_naive"], "width": 1.5, "dash": "dot"},
             hovertemplate="<b>%{x|%d/%m/%Y}</b><br>Naive: USD %{y:.2f}<extra></extra>",
         )
     )
@@ -162,8 +291,8 @@ def _build_forecast_chart(
             y=p50_vals,
             mode="lines+markers",
             name="Previsão base (P50)",
-            line={"color": "#D97706", "width": 2.6},
-            marker={"size": 5, "color": "#B45309"},
+            line={"color": p["line_base"], "width": 2.6},
+            marker={"size": 5, "color": p["line_base_marker"]},
             hovertemplate="<b>%{x|%d/%m/%Y}</b><br>Previsão P50: USD %{y:.2f}<extra></extra>",
         )
     )
@@ -180,28 +309,26 @@ def _build_forecast_chart(
         for date_str, label in macro_events:
             ev_dt = pd.Timestamp(date_str)
             if min_d <= ev_dt <= max_d:
-                fig.add_vline(x=ev_dt, line_width=1, line_dash="dot", line_color="#CBD5E1")
+                fig.add_vline(x=ev_dt, line_width=1, line_dash="dot", line_color=p["vline"])
                 fig.add_annotation(
                     x=ev_dt,
                     y=1.02,
                     yref="paper",
                     text=label,
                     showarrow=False,
-                    font={"size": 10, "color": "#64748B"},
+                    font={"size": 10, "color": p["text_muted"]},
                 )
 
-    fig.update_layout(
+    return _apply_chart_theme(
+        fig,
+        p,
+        height=430,
         xaxis_title=None,
         yaxis_title="USD / barril",
-        template="plotly_white",
         hovermode="x unified",
-        height=430,
         margin={"l": 10, "r": 10, "t": 25, "b": 20},
-        yaxis={"gridcolor": "#F1F5F9"},
-        xaxis={"gridcolor": "#F8FAFC"},
         legend={"orientation": "h", "yanchor": "bottom", "y": 1.03, "xanchor": "left", "x": 0},
     )
-    return fig
 
 
 def _build_simulator_chart(
@@ -209,6 +336,7 @@ def _build_simulator_chart(
     stress_fc: pd.DataFrame,
     hedge_floor: float,
     hedge_cap: float,
+    p: dict[str, str],
 ) -> go.Figure:
     """Compara previsao base e cenario simulado com piso e teto de hedge."""
     fig = go.Figure()
@@ -218,8 +346,8 @@ def _build_simulator_chart(
             x=pd.concat([stress_fc["date"], stress_fc["date"][::-1]]),
             y=stress_fc["p90_usd"].tolist() + stress_fc["p10_usd"].tolist()[::-1],
             fill="toself",
-            fillcolor="rgba(185, 28, 28, 0.10)",
-            line={"color": "rgba(185, 28, 28, 0)"},
+            fillcolor=p["stress_fill"],
+            line={"color": "rgba(0,0,0,0)"},
             hoverinfo="skip",
             name="Faixa simulada (P10 a P90)",
         )
@@ -231,7 +359,7 @@ def _build_simulator_chart(
             y=base_fc["p50_usd"],
             mode="lines",
             name="Base sem choque (P50)",
-            line={"color": "#64748B", "width": 1.8, "dash": "dash"},
+            line={"color": p["text_muted"], "width": 1.8, "dash": "dash"},
         )
     )
 
@@ -241,7 +369,7 @@ def _build_simulator_chart(
             y=stress_fc["p50_usd"],
             mode="lines+markers",
             name="Cenário simulado (P50)",
-            line={"color": "#B91C1C", "width": 2.5},
+            line={"color": p["line_stress"], "width": 2.5},
             marker={"size": 5},
         )
     )
@@ -249,7 +377,7 @@ def _build_simulator_chart(
     fig.add_hline(
         y=hedge_floor,
         line_dash="dot",
-        line_color="#0F766E",
+        line_color="#14B8A6",
         line_width=1.6,
         annotation_text=f"Piso: USD {hedge_floor:.2f}",
         annotation_position="bottom right",
@@ -257,30 +385,29 @@ def _build_simulator_chart(
     fig.add_hline(
         y=hedge_cap,
         line_dash="dot",
-        line_color="#D97706",
+        line_color=p["line_base"],
         line_width=1.6,
         annotation_text=f"Teto: USD {hedge_cap:.2f}",
         annotation_position="top right",
     )
 
-    fig.update_layout(
+    return _apply_chart_theme(
+        fig,
+        p,
+        height=390,
         xaxis_title=None,
         yaxis_title="USD / barril",
-        template="plotly_white",
         hovermode="x unified",
-        height=390,
         margin={"l": 10, "r": 10, "t": 30, "b": 20},
-        yaxis={"gridcolor": "#F1F5F9"},
         legend={"orientation": "h", "yanchor": "bottom", "y": 1.03, "xanchor": "left", "x": 0},
     )
-    return fig
 
 
 # ---------------------------------------------------------------------------
 # Aplicacao principal
 # ---------------------------------------------------------------------------
 def main() -> None:
-    """Renderiza a aplicacao limpa e intuitiva."""
+    """Renderiza a aplicacao com alternancia de tema claro/escuro."""
     try:
         bundle = get_cached_bundle(DEFAULT_MODEL_VERSION)
     except Exception as exc:
@@ -293,8 +420,19 @@ def main() -> None:
     metrics = bundle.metrics
     max_horizon = int(meta["uncertainty_calibration"]["max_horizon"])
 
-    # Barra lateral enxuta
+    # Barra lateral enxuta com seletor de tema
     with st.sidebar:
+        st.subheader("Aparência")
+        theme_choice = st.radio(
+            "Tema da interface",
+            options=["Claro", "Escuro"],
+            index=0,
+            horizontal=True,
+            label_visibility="collapsed",
+        )
+        dark_mode = theme_choice == "Escuro"
+
+        st.divider()
         st.subheader("Configurações")
         horizon = st.slider(
             "Horizonte (dias úteis)",
@@ -318,7 +456,10 @@ def main() -> None:
             f"**Total analisado:** {meta['clean_observations']:,} pregões úteis".replace(",", ".")
         )
 
-    # Cabecalho limpo (sem caixa escura pesada)
+    palette = _get_palette(dark_mode)
+    _apply_theme_css(palette, dark_mode)
+
+    # Cabecalho limpo
     st.title("Previsão do Preço do Petróleo Brent")
     st.markdown(
         f"<div class='subtitle-line'>"
@@ -336,7 +477,7 @@ def main() -> None:
     comp_df = pd.DataFrame(metrics["model_comparison"])
     champ_row = comp_df.loc[comp_df["model"] == meta["champion_model"]].iloc[0]
 
-    # 4 metricas principais espacosas (muito mais limpo que 5 apertadas)
+    # 4 metricas principais
     c1, c2, c3, c4 = st.columns(4)
     c1.metric(
         "Preço atual (último fechamento)",
@@ -376,7 +517,7 @@ def main() -> None:
     )
 
     # -----------------------------------------------------------------------
-    # ABA 1: Previsao (grafico direto, texto enxuto, tabela limpa)
+    # ABA 1: Previsao
     # -----------------------------------------------------------------------
     with tab_forecast:
         window_days_map = {
@@ -389,8 +530,9 @@ def main() -> None:
         hist_slice = bundle.historical_series.tail(window_days_map[window_choice])
 
         st.plotly_chart(
-            _build_forecast_chart(hist_slice, base_forecast, show_events=show_macro_events),
+            _build_forecast_chart(hist_slice, base_forecast, palette, show_events=show_macro_events),
             width="stretch",
+            theme=None,
         )
         st.caption(
             f"Previsão central (P50) para {_fmt_br_date(dh_row['date'].strftime('%Y-%m-%d'))}: "
@@ -487,15 +629,16 @@ def main() -> None:
                         },
                     )
                 )
-            fig_folds.update_layout(
+            _apply_chart_theme(
+                fig_folds,
+                palette,
+                height=360,
                 title="RMSE por janela de teste (2022 a 2026)",
                 yaxis_title="RMSE (USD/barril)",
-                template="plotly_white",
-                height=360,
                 margin={"l": 10, "r": 10, "t": 40, "b": 20},
                 legend={"orientation": "h", "y": -0.28, "x": 0},
             )
-            st.plotly_chart(fig_folds, width="stretch")
+            st.plotly_chart(fig_folds, width="stretch", theme=None)
 
         with col_right:
             fi_dict: dict[str, float] = metrics.get("feature_importance_gain", {})
@@ -507,17 +650,18 @@ def main() -> None:
                     x=top_fi["Peso"] * 100.0,
                     y=top_fi["Variável"],
                     orientation="h",
-                    marker_color="#1E293B",
+                    marker_color=palette["bar_color"],
                 )
             )
-            fig_fi.update_layout(
+            _apply_chart_theme(
+                fig_fi,
+                palette,
+                height=360,
                 title="Top 10 variáveis mais usadas (LightGBM)",
                 xaxis_title="Participação (%)",
-                template="plotly_white",
-                height=360,
                 margin={"l": 10, "r": 10, "t": 40, "b": 20},
             )
-            st.plotly_chart(fig_fi, width="stretch")
+            st.plotly_chart(fig_fi, width="stretch", theme=None)
 
         with st.expander("Inspecionar gráfico Realizado vs. Previsto no backtest"):
             bt = bundle.backtest_predictions
@@ -547,7 +691,7 @@ def main() -> None:
                     y=bt_view["target_price"],
                     mode="lines",
                     name="Realizado",
-                    line={"color": "#1E293B", "width": 1.8},
+                    line={"color": palette["line_hist"], "width": 1.8},
                 )
             )
             fig_oos.add_trace(
@@ -556,18 +700,19 @@ def main() -> None:
                     y=bt_view[pred_col],
                     mode="lines",
                     name=f"Previsto D+1 ({selected_model})",
-                    line={"color": "#D97706", "width": 1.5},
+                    line={"color": palette["line_base"], "width": 1.5},
                 )
             )
-            fig_oos.update_layout(
-                yaxis_title="USD / barril",
-                template="plotly_white",
-                hovermode="x unified",
+            _apply_chart_theme(
+                fig_oos,
+                palette,
                 height=340,
+                yaxis_title="USD / barril",
+                hovermode="x unified",
                 margin={"l": 10, "r": 10, "t": 25, "b": 20},
                 legend={"orientation": "h", "y": 1.05, "x": 0},
             )
-            st.plotly_chart(fig_oos, width="stretch")
+            st.plotly_chart(fig_oos, width="stretch", theme=None)
 
     # -----------------------------------------------------------------------
     # ABA 3: Simulador de risco e hedge
@@ -674,8 +819,9 @@ def main() -> None:
             )
 
             st.plotly_chart(
-                _build_simulator_chart(base_forecast, stress_fc, hedge_floor, hedge_cap),
+                _build_simulator_chart(base_forecast, stress_fc, hedge_floor, hedge_cap, palette),
                 width="stretch",
+                theme=None,
             )
 
             scenario_summary = pd.DataFrame(

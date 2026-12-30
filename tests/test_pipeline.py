@@ -132,11 +132,16 @@ def test_artifacts_and_inference_contract() -> None:
 
 
 def test_streamlit_app_renders_without_errors() -> None:
-    """Headless smoke test ensuring app.py boots and renders all sections cleanly."""
+    """Headless smoke test ensuring app.py boots and renders cleanly in light and dark modes."""
     from streamlit.testing.v1 import AppTest
 
     at = AppTest.from_file(str(PROJECT_ROOT / "app.py"), default_timeout=30)
     at.run()
-    assert not at.exception, f"Exceção no app Streamlit: {at.exception}"
-    assert not at.error, f"Erro renderizado no app Streamlit: {at.error}"
+    assert not at.exception, f"Exceção no app Streamlit (modo claro): {at.exception}"
+    assert not at.error, f"Erro renderizado no app Streamlit (modo claro): {at.error}"
+
+    # Switch to Dark Mode and confirm zero runtime errors
+    at.sidebar.radio[0].set_value("Escuro").run()
+    assert not at.exception, f"Exceção no app Streamlit (modo escuro): {at.exception}"
+    assert not at.error, f"Erro renderizado no app Streamlit (modo escuro): {at.error}"
 
