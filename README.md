@@ -1,19 +1,19 @@
 # Previsão do Preço do Petróleo Brent (USD/barril)
 
 **POSTECH | Data Analytics (Fase 4, Prova Substitutiva)**  
-**Base:** IpeaData, *Petróleo bruto - Brent (FOB)* ([`EIA366_PBRENT366`](http://www.ipeadata.gov.br/ExibeSerie.aspx?module=m&serid=1650971490&oper=view))  
-**App Streamlit:** *(inserir link após o deploy)*
+**Base de dados:** IpeaData, *Petróleo bruto - Brent (FOB)* ([`EIA366_PBRENT366`](http://www.ipeadata.gov.br/ExibeSerie.aspx?module=m&serid=1650971490&oper=view))  
+**Aplicação publicada:** *(inserir link após o deploy no Streamlit)*
 
 ---
 
 ## O que foi feito
 
-1. **Limpeza da base:** leitura com UTF-8 BOM, ordenação cronológica e remoção de `499` vazios iniciais, `139` feriados e `1.698` cotações anômalas de fins de semana (2002 a 2018), fechando em `10.133` pregões úteis (1987 a 2026).
-2. **Alvo estacionário:** testes **ADF** e **KPSS** confirmaram preço não estacionário e log-retorno diário estacionário; os modelos preveem o log-retorno e reconstroem o valor em dólares.
-3. **Variáveis causais:** criação de `30` indicadores só com dados passados (lags, momentum, volatilidade EWMA, médias, RSI e calendário), com teste automatizado contra vazamento futuro.
-4. **Validação e modelagem:** *walk-forward* em `5` janelas anuais (`1.260` pregões, 2022 a 2026) comparando 3 famílias (`ARIMA(2,1,1)` e `Ridge-ARX`, `LightGBM`, `MLP`) contra `Naive` e `Drift`.
-5. **Faixas de risco e artefatos:** calibração fora da amostra das bandas `P10 a P90` via volatilidade EWMA (`80,0%` de cobertura em D+1) e exportação em `models/v1/`.
-6. **Aplicação Streamlit (`app.py`):** previsão D+1 a D+15 com exportação CSV, comparativo de modelos, simulador de risco e *hedge*, limitações e tema **Claro / Escuro**.
+1. Auditoria e limpeza da base do IpeaData (`10.133` pregões úteis de 1987 a 2026, removendo vazios iniciais, feriados e anomalia de fins de semana).
+2. Testes de estacionariedade (**ADF** e **KPSS**) e modelagem em log-retornos diários com reconstrução em dólares.
+3. Engenharia de `30` variáveis causais com teste automatizado contra vazamento futuro.
+4. Validação temporal *walk-forward* em `5` janelas anuais (`1.260` pregões, 2022 a 2026) comparando 3 famílias (`ARIMA`, `Ridge-ARX`, `LightGBM` e `MLP`) contra `Naive` e `Drift`.
+5. Calibração fora da amostra das faixas de risco `P10 a P90` via volatilidade EWMA (`80,0%` de cobertura em D+1) e artefatos salvos em `models/v1/`.
+6. Aplicação web em Streamlit (`app.py`) com previsão D+1 a D+15, benchmark, simulador de risco/hedge e tema **Claro / Escuro**.
 
 ---
 
@@ -28,7 +28,7 @@
 | Ridge-ARX | Econométrico | 2,7778 | 1,8212 | 2,0198 | 48,76 | 1,0119 |
 | ARIMA(2,1,1) | Econométrico | 2,7905 | 1,8300 | 2,0280 | 47,55 | 1,0165 |
 
-*\*Referência neutra para o Naive. Como a série é univariada (sem OPEP+, estoques EIA, dólar ou geopolítica) e próxima de Random Walk, o maior ganho está nas faixas P10 a P90 e no simulador de risco.*
+*\*Referência neutra para o Naive. Como a série é univariada (sem OPEP+, estoques EIA, dólar ou geopolítica) e próxima de Random Walk, o principal valor está nas faixas P10 a P90 e no simulador de risco.*
 
 ---
 
@@ -55,4 +55,13 @@ pytest -v
 streamlit run app.py
 ```
 
-**Deploy:** subir o repositório no GitHub (com `models/v1/`) e conectar em [share.streamlit.io](https://share.streamlit.io/) apontando para `app.py` na branch `main`.
+**Deploy:** publicar o repositório no GitHub (incluindo `models/v1/`) e conectar em [share.streamlit.io](https://share.streamlit.io/) apontando para `app.py` na branch `main`.
+
+## Tecnologias
+
+Python · pandas · NumPy · scikit-learn · statsmodels · LightGBM · Plotly · Streamlit · pytest
+
+---
+
+*Projeto acadêmico; não constitui recomendação de investimento.*  
+**Autora:** Monalisa Meyrelle · POSTECH | Data Analytics
