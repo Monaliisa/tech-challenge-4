@@ -36,9 +36,9 @@ def run_stationarity_tests(clean_df: pd.DataFrame) -> dict[str, Any]:
     return_series = clean_df["log_return"].dropna().astype(float)
 
     def _diagnose(series: pd.Series, name: str) -> dict[str, Any]:
-        adf_stat, adf_p, adf_lags, adf_nobs, adf_crit, _ = adfuller(series, autolag="AIC")
         with warnings.catch_warnings():
             warnings.simplefilter("ignore")
+            adf_stat, adf_p, adf_lags, adf_nobs, adf_crit, _ = adfuller(series, autolag="AIC")
             kpss_stat, kpss_p, kpss_lags, kpss_crit = kpss(series, regression="c", nlags="auto")
 
         adf_stationary = bool(adf_p < 0.05)

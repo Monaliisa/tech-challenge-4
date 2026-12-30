@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import datetime
 import json
 import math
 from dataclasses import dataclass
@@ -155,7 +156,7 @@ def forecast_multi_horizon(
 
     base_spot = float(working["price"].iloc[-1])
     last_date = pd.Timestamp(working["date"].iloc[-1])
-    future_dates = pd.bdate_range(start=last_date + pd.Timedelta(days=1), periods=horizon)
+    future_dates = pd.bdate_range(start=last_date + datetime.timedelta(days=1), periods=horizon)
 
     enriched_init, _ = build_feature_frame(working, config=FEATURE_CONFIG)
     base_vol = max(float(enriched_init["ewma_vol_21d"].iloc[-1]), 0.005)

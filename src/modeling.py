@@ -292,12 +292,14 @@ class LightGBMForecaster(BaseBrentForecaster):
         X_val, y_val = X_train.iloc[split_idx:], y_train.iloc[split_idx:]
 
         probe = lgb.LGBMRegressor(**self._base_params(self.n_estimators))
-        probe.fit(
-            X_sub,
-            y_sub,
-            eval_set=[(X_val, y_val)],
-            callbacks=[lgb.early_stopping(stopping_rounds=25, verbose=False)],
-        )
+        with warnings.catch_warnings():
+            warnings.simplefilter("ignore")
+            probe.fit(
+                X_sub,
+                y_sub,
+                eval_set=[(X_val, y_val)],
+                callbacks=[lgb.early_stopping(stopping_rounds=25, verbose=False)],
+            )
         best_iter = int(probe.best_iteration_ or 30)
         self.best_iteration_ = max(15, min(best_iter, self.n_estimators))
 

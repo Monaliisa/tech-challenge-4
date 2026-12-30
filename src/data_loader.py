@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import datetime
 import hashlib
 from dataclasses import asdict, dataclass
 from pathlib import Path
@@ -66,7 +67,7 @@ def _estimate_weekend_lag4_duplication(valid_df: pd.DataFrame) -> float:
     matches = 0
     comparable = 0
     for dt in weekend_dates:
-        prior = dt - pd.Timedelta(days=4)
+        prior = dt - datetime.timedelta(days=4)
         if prior in indexed.index:
             comparable += 1
             if np.isclose(indexed.loc[dt], indexed.loc[prior], atol=1e-6):
