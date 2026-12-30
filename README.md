@@ -80,12 +80,12 @@ streamlit run app.py
 
 ## Tecnologias
 
-![Python](https://img.shields.io/badge/Python-3776AB?style=flat&logo=python&logoColor=white)
-![pandas](https://img.shields.io/badge/pandas-150458?style=flat&logo=pandas&logoColor=white)
-![NumPy](https://img.shields.io/badge/NumPy-013243?style=flat&logo=numpy&logoColor=white)
-![scikit-learn](https://img.shields.io/badge/scikit--learn-F7931E?style=flat&logo=scikitlearn&logoColor=white)
-![LightGBM](https://img.shields.io/badge/LightGBM-02569B?style=flat)
-![statsmodels](https://img.shields.io/badge/statsmodels-3F51B5?style=flat)
-![Plotly](https://img.shields.io/badge/Plotly-3F4F75?style=flat&logo=plotly&logoColor=white)
-![Streamlit](https://img.shields.io/badge/Streamlit-FF4B4B?style=flat&logo=streamlit&logoColor=white)
-![pytest](https://img.shields.io/badge/pytest-0A9EDC?style=flat&logo=pytest&logoColor=white)
+<img src="https://cdn.simpleicons.org/python/3776AB" width="16" height="16" alt="Python" /> Python ·
+<img src="https://cdn.simpleicons.org/pandas/E70488" width="16" height="16" alt="pandas" /> pandas ·
+<img src="https://cdn.simpleicons.org/numpy/4DABCF" width="16" height="16" alt="NumPy" /> NumPy ·
+<img src="https://cdn.simpleicons.org/scikitlearn/F7931E" width="16" height="16" alt="scikit-learn" /> scikit-learn ·
+🌿 LightGBM ·
+📊 statsmodels ·
+<img src="https://cdn.simpleicons.org/plotly/3F4F75" width="16" height="16" alt="Plotly" /> Plotly ·
+<img src="https://cdn.simpleicons.org/streamlit/FF4B4B" width="16" height="16" alt="Streamlit" /> Streamlit ·
+<img src="https://cdn.simpleicons.org/pytest/0A9EDC" width="16" height="16" alt="pytest" /> pytest
